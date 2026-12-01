@@ -416,65 +416,32 @@ class MSNumpress:
         """
         results = []
         data = self.encoded_data
-        read_first = True
         hb_to_read = 0
-        current_value = bytearray()
+        leading_fill = 0
+        value = 0
+        shift = 0
 
-        # TODO fix problem when 2 or more zeroes appear after each other
-        # => if first hbc is 8, the next number is a hbc again and not data
-
-        for val in data:
-            if hb_to_read == 0:
-                if read_first is True:
-                    current_value = bytearray()
-                    count = (0xFF & val) >> 4
-                    current_value.append(count)
-                    hb_to_read = 8 - count
-                    read_first = False
-                else:
-                    current_value = bytearray()
-                    count = 0xF & val
-                    current_value.append(count)
-                    hb_to_read = 8 - count
-                    read_first = True
-            if hb_to_read != 0:
-                if hb_to_read == 1:
-                    if read_first is True:
-                        hb = (0xFF & val) >> 4
-                        current_value.append(hb)
-                        hb_to_read -= 1
-                        dec_int = self._decodeInt(current_value)
-                        current_value = bytearray()
-                        results.append(dec_int)
-                        count = 0xF & val
-                        current_value.append(count)
-                        hb_to_read = 8 - count
-                        continue
+        for byte in data:
+            for hb in ((byte >> 4) & 0xF, byte & 0xF):
+                if hb_to_read == 0:
+                    if hb == 8:
+                        results.append(0)
+                    elif hb < 8:
+                        hb_to_read = 8 - hb
+                        leading_fill = 0
+                        value = 0
+                        shift = 0
                     else:
-                        hb = 0xF & val
-                        current_value.append(hb)
-                        hb_to_read -= 1
-                        dec_int = self._decodeInt(current_value)
-                        current_value = bytearray()
-                        results.append(dec_int)
-                        read_first = True
-                        continue
-                if read_first is True:
-                    hb1 = (0xFF & val) >> 4
-                    hb2 = 0xF & val
-                    current_value.append(hb1)
-                    current_value.append(hb2)
-                    hb_to_read -= 2
-                    if hb_to_read == 0:
-                        dec_int = self._decodeInt(current_value)
-                        results.append(dec_int)
-                        current_value = bytearray()
-                        continue
+                        hb_to_read = 16 - hb
+                        leading_fill = (0xFFFFFFFF << (4 * hb_to_read)) & 0xFFFFFFFF
+                        value = 0
+                        shift = 0
                 else:
-                    hb = 0xF & val
-                    current_value.append(hb)
-                    read_first = True
+                    value |= hb << shift
+                    shift += 4
                     hb_to_read -= 1
+                    if hb_to_read == 0:
+                        results.append(leading_fill | value)
 
         self.decoded_data = results
 

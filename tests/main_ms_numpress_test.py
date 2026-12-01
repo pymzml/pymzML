@@ -204,6 +204,34 @@ class test_MSNumpress(unittest.TestCase):
         decoded_array = self.Decoder.decode_pic()
         self.assertCountEqual(self.i_slof_data, decoded_array)
 
+    def test_decode_pic_zeros(self):
+        cases = [
+            [0],
+            [0, 0],
+            [0, 0, 0],
+            [0, 10, 20],
+            [10, 0, 20],
+            [10, 20, 0],
+            [10, 0, 0, 20],
+            [10, 2000, 0, 35, 0, 0, 100000, 0],
+        ]
+        for values in cases:
+            with self.subTest(values=values):
+                enc = MSNumpress(values).encode_pic()
+                dec = MSNumpress(enc).decode_pic()
+                self.assertEqual(dec, values)
+
+    def test_decode_pic_large_unsigned(self):
+        cases = [
+            ("0000000080", [0x80000000]),
+            ("90000000", [0xF0000000]),
+            ("ff", [0xFFFFFFFF]),
+        ]
+        for hex_payload, expected in cases:
+            with self.subTest(payload=hex_payload):
+                dec = MSNumpress(bytearray.fromhex(hex_payload)).decode_pic()
+                self.assertEqual(dec, expected)
+
     def test_encode_decode_fixed_point(self):
         encoded_fixed_point = self.Decoder._encode_fixed_point(self.fixed_point)
         decoded_fixed_point = self.Decoder._decode_fixed_point(encoded_fixed_point)

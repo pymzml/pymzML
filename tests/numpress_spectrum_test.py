@@ -107,6 +107,21 @@ class NumpressSpectrumTest(unittest.TestCase):
         with mock.patch.object(pymzml.decoder, "MSDecoder", MSNumpress()):
             self._check()
 
+    def test_numpress_pic_with_zeros_python_fallback(self):
+        # pynumpress.encode_pic([10.0, 0.0, 2000.0, 0.0, 0.0]) -> b"z\x85\r\x78\x80"
+        expected = [10.0, 0.0, 2000.0, 0.0, 0.0]
+        pic_zeros = "eoUNeIA="
+        path = self._write(
+            "linear_and_pic_zeros",
+            ("MS:1002312", "MS-Numpress linear prediction compression", LINEAR),
+            ("MS:1002313", "MS-Numpress positive integer compression", pic_zeros),
+        )
+        with mock.patch.object(pymzml.decoder, "MSDecoder", MSNumpress()):
+            spec = next(iter(run.Reader(path)))
+            np.testing.assert_allclose(spec.mz, MZ, rtol=1e-6)
+            np.testing.assert_allclose(spec.i, expected, rtol=1e-6)
+            self.assertEqual(spec.peaks("raw").shape, (5, 2))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=3)
