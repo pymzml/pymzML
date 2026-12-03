@@ -474,15 +474,18 @@ class Reader(object):
         Access spectrum with the given identifier.
 
         Arguments:
-            identifier (str or int): Either a string identifier or an index (0-based)
-                to access spectra in order.
+            identifier (str or int): A native spectrum identifier. Use the
+                complete string from the mzML ``id`` attribute for a custom ID.
+                An integer is interpreted as a numeric ID, not as a zero-based
+                position in the spectrum list.
 
         Returns:
             spectrum (Spectrum): spectrum object with the given identifier
 
         Note:
-            This method provides the same functionality as using the indexing syntax
-            (e.g., run[0]), but with a more explicit method name.
+            This method is equivalent to ``run[identifier]``. For positional
+            access, iterate over a fresh reader, for example with
+            ``next(itertools.islice(run, position, None))``.
         """
         return self[identifier]
 
