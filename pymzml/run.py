@@ -195,8 +195,10 @@ class Reader(object):
         Access spectrum or chromatogram with native id 'identifier'.
 
         Arguments:
-            identifier (str or int): last number in the id tag of the spectrum
-                element or a chromatogram identifier like 'TIC'
+            identifier (str or int): A spectrum's numeric native ID, the full
+                string from its mzML ``id`` attribute, or a chromatogram ID
+                such as ``"TIC"``. A numeric lookup uses a native ID rather
+                than the spectrum's position in the file.
 
         Returns:
             spectrum (Spectrum or Chromatogram): spectrum/chromatogram object
@@ -483,9 +485,15 @@ class Reader(object):
             spectrum (Spectrum): spectrum object with the given identifier
 
         Note:
-            This method is equivalent to ``run[identifier]``. For positional
-            access, iterate over a fresh reader, for example with
-            ``next(itertools.islice(run, position, None))``.
+            This method is equivalent to ``run[identifier]``. Some native IDs
+            contain several numbers, and the number used by the parser can
+            repeat, for example the ``scanEnd`` in a Bruker merged ID. Use the
+            full ID string for these spectra. A short string such as ``"1"``
+            can match a substring of an ID.
+
+            To access a spectrum by position, import ``itertools`` and iterate
+            over a fresh reader with
+            ``next(itertools.islice(run, position, None), None)``.
         """
         return self[identifier]
 
