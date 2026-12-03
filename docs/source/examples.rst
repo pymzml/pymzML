@@ -13,8 +13,10 @@ Read source file metadata
 
 The reader keeps the mzML ``fileDescription`` XML element in
 ``reader.info["file_description_element"]`` when the file provides it.
-Use the mzML namespace to find source files and file-level CV terms
-without opening the file a second time.
+Use the standard mzML XML namespace to find source files and file-level
+CV terms without opening the file a second time. When looking for CV terms
+specific to a source file, call ``source.findall("mzml:cvParam", namespace)``
+inside the source-file loop.
 
 .. code-block:: python
 
