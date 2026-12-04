@@ -135,8 +135,10 @@ Download pymzML using `GitHub`_ **or** the zip file:
    user@localhost:~$ pip install "pymzml[full]" # full featured
 
 
-If you have troubles installing the dependencies, install numpy first separately,
-since pynumpress requires numpy to be installed.
+Reading MS-Numpress-compressed arrays requires the optional ``pynumpress``
+dependency. Install the ``pynumpress`` extra shown above, including if you previously
+relied on the pure-Python decoder. mzML data without MS-Numpress compression can
+still be read with the standard install.
 
 If you use Windows 7 please use the 'SDK7.1 command prompt' for installation
 of pymzML to assure correct compiling of the C extensions.

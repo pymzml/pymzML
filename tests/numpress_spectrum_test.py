@@ -7,7 +7,6 @@ import numpy as np
 
 import pymzml.decoder
 import pymzml.run as run
-from pymzml.ms_numpress import MSNumpress
 
 MZ = [100.0123, 150.5, 200.25, 333.3333, 499.9999]
 INTENSITY = [10.0, 2000.0, 35.0, 100000.0, 7.0]
@@ -96,16 +95,23 @@ class NumpressSpectrumTest(unittest.TestCase):
     def _check(self):
         for name, (mz_param, i_param, rtol) in CASES.items():
             with self.subTest(name):
-                spec = next(iter(run.Reader(self._write(name, mz_param, i_param))))
-                np.testing.assert_allclose(spec.mz, MZ, rtol=1e-6)
-                np.testing.assert_allclose(spec.i, INTENSITY, rtol=rtol)
+                with run.Reader(self._write(name, mz_param, i_param)) as reader:
+                    spec = next(iter(reader))
+                    np.testing.assert_allclose(spec.mz, MZ, rtol=1e-6)
+                    np.testing.assert_allclose(spec.i, INTENSITY, rtol=rtol)
 
+    @unittest.skipIf(pymzml.decoder.MSDecoder is None, "pynumpress is not installed")
     def test_numpress_spectra(self):
         self._check()
 
-    def test_numpress_spectra_python_fallback(self):
-        with mock.patch.object(pymzml.decoder, "MSDecoder", MSNumpress()):
-            self._check()
+    def test_numpress_spectra_without_pynumpress(self):
+        mz_param, i_param, _ = CASES["linear and pic"]
+        path = self._write("missing pynumpress", mz_param, i_param)
+        with mock.patch.object(pymzml.decoder, "MSDecoder", None):
+            with run.Reader(path) as reader:
+                spec = next(iter(reader))
+                with self.assertRaisesRegex(ImportError, r"pymzml\[pynumpress\]"):
+                    _ = spec.mz
 
 
 if __name__ == "__main__":

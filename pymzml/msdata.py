@@ -40,7 +40,6 @@ from struct import unpack
 import numpy as np
 
 from .obo import OboTranslator
-from .ms_numpress import MSNumpress
 
 # Binary data compression terms that use MS-Numpress (PSI-MS CV children of
 # MS:1000572), mapped to (numpress method, zlib applied after numpress).
@@ -351,16 +350,9 @@ class MsData(object):
             array (np.ndarray): Returns the unpacked data as an array of floats.
 
         """
-        from .decoder import MSDecoder
+        from .decoder import _decode_numpress
 
-        if isinstance(MSDecoder, MSNumpress):
-            # pure Python fallback: stateful decoder, takes a bytearray
-            decoder = MSNumpress(bytearray(data))
-            return np.asarray(getattr(decoder, "decode_" + method)(), dtype=np.float64)
-        data = np.frombuffer(data, dtype=np.uint8)
-        return np.asarray(
-            getattr(MSDecoder, "decode_" + method)(data), dtype=np.float64
-        )
+        return _decode_numpress(data, method)
 
     def _median(self, data):
         """
