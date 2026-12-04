@@ -6,28 +6,26 @@ Classes to encode and decode :py:attr:`~pymzml.spec.Spectrum.mz` and
 @author M. Kösters, C. Fufezan
 """
 
-import warnings
 import zlib
 from base64 import b64decode as b64dec
 from multiprocessing import Pool
 
 import numpy as np
 
-# Global PyNump decoder
 try:
-    # try to import c-accelerated Numpress decoding
-    import pynumpress
-
-    MSDecoder = pynumpress
+    import pynumpress as MSDecoder
 except ImportError:
-    # fall back to python-only implementation of numpress decoding
-    import pymzml.ms_numpress
+    MSDecoder = None
 
-    warnings.warn(
-        "Cython PyNumpress is not installed; falling back to slower, python-only version",
-        ImportWarning,
-    )
-    MSDecoder = pymzml.ms_numpress.MSNumpress()
+
+def _decode_numpress(data, method):
+    if MSDecoder is None:
+        raise ImportError(
+            "Reading MS-Numpress data requires pynumpress. "
+            'Install it with pip install "pymzml[pynumpress]".'
+        )
+    data = np.frombuffer(data, dtype=np.uint8)
+    return np.asarray(getattr(MSDecoder, "decode_" + method)(data), dtype=np.float64)
 
 
 def _decode(data, comp, d_array_length, f_type, d_type):
@@ -63,20 +61,16 @@ def _decode(data, comp, d_array_length, f_type, d_type):
         or "MS-Numpress linear prediction compression" in comp
         or "MS-Numpress short logged float compression" in comp
     ):
-        result = []
-        # start ms numpress decoder globally?
         if (
             "ms-np-linear" in comp
             or "MS-Numpress linear prediction compression" in comp
         ):
-            result = MSDecoder.decodeLinear(decoded_data)
+            method = "linear"
         elif "ms-np-pic" in comp:
-            result = MSDecoder.decode_pic(decoded_data)
-        elif (
-            "ms-np-slof" in comp or "MS-Numpress short logged float compression" in comp
-        ):
-            result = MSDecoder.decode_slof(decoded_data)
-        return (d_type, result)
+            method = "pic"
+        else:
+            method = "slof"
+        return d_type, _decode_numpress(decoded_data, method)
 
     array = np.fromstring(decoded_data, f_type)
     return (d_type, array)
