@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pymzml.file_classes.standardMzml &mdash; pymzML 2.7.1 documentation</title>
+  <title>pymzml.file_classes.standardMzml &mdash; pymzML 2.7.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=7b940564"></script>
+      <script src="../../../_static/documentation_options.js?v=4c6c8f0e"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/js/theme.js"></script>
@@ -157,6 +157,22 @@
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Access the item with id &#39;identifier&#39;.</span>
 
+<span class="sd">        The position of the shared file handler is restored afterwards, so a</span>
+<span class="sd">        running iteration over the same reader continues where it stopped.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">position</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">file_handler</span><span class="o">.</span><span class="n">tell</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_item</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">file_handler</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">position</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="StandardMzml._get_item">
+<a class="viewcode-back" href="../../../file_handlers.html#pymzml.file_classes.standardMzml.StandardMzml._get_item">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_item</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">identifier</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Access the item with id &#39;identifier&#39;.</span>
+
 <span class="sd">        Either use linear, binary or interpolated search.</span>
 
 <span class="sd">        Arguments:</span>
@@ -244,6 +260,11 @@
                                 <span class="bp">self</span><span class="o">.</span><span class="n">seek_list</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">seek_list</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
                             <span class="p">)</span>
                         <span class="p">)</span>
+
+                    <span class="k">if</span> <span class="n">target_index</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">seek_list</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]:</span>
+                        <span class="c1"># The first spectrum has no lower interpolation bound.</span>
+                        <span class="n">seeker</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+                        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search_linear</span><span class="p">(</span><span class="n">seeker</span><span class="p">,</span> <span class="n">target_index</span><span class="p">)</span>
 
                     <span class="n">element_before</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">seek_list</span><span class="p">[</span><span class="n">insert_position</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
                     <span class="n">spec_offset_m1</span> <span class="o">=</span> <span class="n">target_index</span> <span class="o">-</span> <span class="n">element_before</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>

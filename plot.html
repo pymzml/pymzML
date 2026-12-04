@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3.4. Plotting functions &mdash; pymzML 2.7.1 documentation</title>
+  <title>3.4. Plotting functions &mdash; pymzML 2.7.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=7b940564"></script>
+      <script src="_static/documentation_options.js?v=4c6c8f0e"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -144,16 +144,15 @@ The data can be visualized as an interactive plotly plot or be exported as JSON.
 <dd><p>Add data to the graph.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>data</strong> (<em>list</em>) – <p>The data added to the graph. Must be list of  tuples with
-the following format. Note that i can be set to ‘max_intensity’ for
-setting the label position to the maximum intensity.</p>
-<blockquote>
-<div><ul class="simple">
-<li><p>(mz,i) for all styles, except label,</p></li>
-<li><p>(mz,i, string) for label.hoverinfo, .sticks and .triangle</p></li>
-<li><p>(mz1, mz2, i, string) for label.linear and .spline</p></li>
+<dd class="field-odd"><p><strong>data</strong> (<em>list</em>) – <p>The data added to the graph, as a list of tuples.
+Use <code class="docutils literal notranslate"><span class="pre">'max_intensity'</span></code> as <code class="docutils literal notranslate"><span class="pre">i</span></code> to position a label at the
+maximum intensity. Use the following tuple formats:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">(mz,</span> <span class="pre">i)</span></code> for styles other than labels</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">(mz,</span> <span class="pre">i,</span> <span class="pre">string)</span></code> for <code class="docutils literal notranslate"><span class="pre">label.hoverinfo</span></code>, <code class="docutils literal notranslate"><span class="pre">label.sticks</span></code>
+and <code class="docutils literal notranslate"><span class="pre">label.triangle</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">(mz1,</span> <span class="pre">mz2,</span> <span class="pre">i,</span> <span class="pre">string)</span></code> for <code class="docutils literal notranslate"><span class="pre">label.linear</span></code> and <code class="docutils literal notranslate"><span class="pre">label.spline</span></code></p></li>
 </ul>
-</div></blockquote>
 </p>
 </dd>
 <dt class="field-even">Keyword Arguments<span class="colon">:</span></dt>
@@ -161,25 +160,21 @@ setting the label position to the maximum intensity.</p>
 <li><p><strong>color</strong> (<em>tuple</em>) – color encoded in RGB. Default = (0,0,0)</p></li>
 <li><p><strong>style</strong> (<em>str</em>) – <p>plotting style. Default = “sticks”.
 Currently supported styles are:</p>
-<blockquote>
-<div><ul>
-<li><p>’lines’:
-Datapoints connected by lines</p></li>
-<li><p>’points’:
-Datapoints without connection</p></li>
-<li><p>’sticks’:
-Vertical line at given m/z (corresponds to centroided peaks)</p></li>
-<li><p>’triangle’ (MS_precision, micro, tiny, small, medium, big):
-The top of the triangle corresponds to the given m/z, the width
-corresponds to he given format, e.g. ‘triangle.MS_precision’</p></li>
-<li><p>’label.hoverinfo’:
-Label string appears as plotly hover info</p></li>
-<li><p>’label.linear’   (top, medium or bottom)</p></li>
-<li><p>’label.spline’   (top, medium or bottom)</p></li>
-<li><p>’label.sticks’</p></li>
-<li><p>’label.triangle’ (small, medium or big)</p></li>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">lines</span></code>: data points connected by lines</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">points</span></code>: data points without connections</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sticks</span></code>: vertical lines at the given m/z values
+(centroided peaks)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triangle</span></code> (<code class="docutils literal notranslate"><span class="pre">MS_precision</span></code>, <code class="docutils literal notranslate"><span class="pre">micro</span></code>, <code class="docutils literal notranslate"><span class="pre">tiny</span></code>,
+<code class="docutils literal notranslate"><span class="pre">small</span></code>, <code class="docutils literal notranslate"><span class="pre">medium</span></code>, or <code class="docutils literal notranslate"><span class="pre">big</span></code>): the top of the triangle
+marks the given m/z. The suffix sets the width, for example
+<code class="docutils literal notranslate"><span class="pre">triangle.MS_precision</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">label.hoverinfo</span></code>: label text appears as Plotly hover info</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">label.linear</span></code> (<code class="docutils literal notranslate"><span class="pre">top</span></code>, <code class="docutils literal notranslate"><span class="pre">medium</span></code>, or <code class="docutils literal notranslate"><span class="pre">bottom</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">label.spline</span></code> (<code class="docutils literal notranslate"><span class="pre">top</span></code>, <code class="docutils literal notranslate"><span class="pre">medium</span></code>, or <code class="docutils literal notranslate"><span class="pre">bottom</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">label.sticks</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">label.triangle</span></code> (<code class="docutils literal notranslate"><span class="pre">small</span></code>, <code class="docutils literal notranslate"><span class="pre">medium</span></code>, or <code class="docutils literal notranslate"><span class="pre">big</span></code>)</p></li>
 </ul>
-</div></blockquote>
 </p></li>
 <li><p><strong>mz_range</strong> (<em>list</em>) – Boundaries that should be added to the current
 plot</p></li>

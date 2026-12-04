@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pymzml.plot &mdash; pymzML 2.7.1 documentation</title>
+  <title>pymzml.plot &mdash; pymzML 2.7.2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=7b940564"></script>
+      <script src="../../_static/documentation_options.js?v=4c6c8f0e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -217,32 +217,34 @@
 <span class="sd">        Add data to the graph.</span>
 
 <span class="sd">        Arguments:</span>
-<span class="sd">            data (list): The data added to the graph. Must be list of  tuples with</span>
-<span class="sd">                the following format. Note that i can be set to &#39;max_intensity&#39; for</span>
-<span class="sd">                setting the label position to the maximum intensity.</span>
-<span class="sd">                    *   (mz,i) for all styles, except label,</span>
-<span class="sd">                    *   (mz,i, string) for label.hoverinfo, .sticks and .triangle</span>
-<span class="sd">                    *   (mz1, mz2, i, string) for label.linear and .spline</span>
+<span class="sd">            data (list): The data added to the graph, as a list of tuples.</span>
+<span class="sd">                Use ``&#39;max_intensity&#39;`` as ``i`` to position a label at the</span>
+<span class="sd">                maximum intensity. Use the following tuple formats:</span>
+
+<span class="sd">                * ``(mz, i)`` for styles other than labels</span>
+<span class="sd">                * ``(mz, i, string)`` for ``label.hoverinfo``, ``label.sticks``</span>
+<span class="sd">                  and ``label.triangle``</span>
+<span class="sd">                * ``(mz1, mz2, i, string)`` for ``label.linear`` and ``label.spline``</span>
 
 <span class="sd">        Keyword Arguments:</span>
 <span class="sd">            color (tuple): color encoded in RGB. Default = (0,0,0)</span>
 <span class="sd">            style (str): plotting style. Default = &quot;sticks&quot;.</span>
 <span class="sd">                Currently supported styles are:</span>
-<span class="sd">                    *   &#39;lines&#39;:</span>
-<span class="sd">                        Datapoints connected by lines</span>
-<span class="sd">                    *   &#39;points&#39;:</span>
-<span class="sd">                        Datapoints without connection</span>
-<span class="sd">                    *   &#39;sticks&#39;:</span>
-<span class="sd">                        Vertical line at given m/z (corresponds to centroided peaks)</span>
-<span class="sd">                    *   &#39;triangle&#39; (MS_precision, micro, tiny, small, medium, big):</span>
-<span class="sd">                        The top of the triangle corresponds to the given m/z, the width</span>
-<span class="sd">                        corresponds to he given format, e.g. &#39;triangle.MS_precision&#39;</span>
-<span class="sd">                    *   &#39;label.hoverinfo&#39;:</span>
-<span class="sd">                        Label string appears as plotly hover info</span>
-<span class="sd">                    *   &#39;label.linear&#39;   (top, medium or bottom)</span>
-<span class="sd">                    *   &#39;label.spline&#39;   (top, medium or bottom)</span>
-<span class="sd">                    *   &#39;label.sticks&#39;</span>
-<span class="sd">                    *   &#39;label.triangle&#39; (small, medium or big)</span>
+
+<span class="sd">                * ``lines``: data points connected by lines</span>
+<span class="sd">                * ``points``: data points without connections</span>
+<span class="sd">                * ``sticks``: vertical lines at the given m/z values</span>
+<span class="sd">                  (centroided peaks)</span>
+<span class="sd">                * ``triangle`` (``MS_precision``, ``micro``, ``tiny``,</span>
+<span class="sd">                  ``small``, ``medium``, or ``big``): the top of the triangle</span>
+<span class="sd">                  marks the given m/z. The suffix sets the width, for example</span>
+<span class="sd">                  ``triangle.MS_precision``.</span>
+<span class="sd">                * ``label.hoverinfo``: label text appears as Plotly hover info</span>
+<span class="sd">                * ``label.linear`` (``top``, ``medium``, or ``bottom``)</span>
+<span class="sd">                * ``label.spline`` (``top``, ``medium``, or ``bottom``)</span>
+<span class="sd">                * ``label.sticks``</span>
+<span class="sd">                * ``label.triangle`` (``small``, ``medium``, or ``big``)</span>
+
 <span class="sd">            mz_range (list): Boundaries that should be added to the current</span>
 <span class="sd">                plot</span>
 <span class="sd">            int_range (list): Boundaries that should be added to the current</span>
