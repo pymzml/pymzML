@@ -38,6 +38,8 @@ import numpy as np
 from .msdata import MsData
 from .obo import OboTranslator
 
+CV_PARAM_TAG_SUFFIX = "}cvParam"
+
 
 class Chromatogram(MsData):
     """
@@ -263,7 +265,7 @@ class Chromatogram(MsData):
         """
         if self._chromatogram_type is None:
             for element in self.element.iter():
-                if element.tag.endswith("}cvParam"):
+                if element.tag.endswith(CV_PARAM_TAG_SUFFIX):
                     accession = element.get("accession")
                     # Check for chromatogram type accessions
                     if accession in [
@@ -300,7 +302,7 @@ class Chromatogram(MsData):
         """
         if self._polarity is None:
             for element in self.element.iter():
-                if element.tag.endswith("}cvParam"):
+                if element.tag.endswith(CV_PARAM_TAG_SUFFIX):
                     accession = element.get("accession")
                     # Check for polarity accessions
                     if accession in [
@@ -326,7 +328,7 @@ class Chromatogram(MsData):
                 if isolation_window is not None:
                     for element in isolation_window.iter():
                         if (
-                            element.tag.endswith("}cvParam")
+                            element.tag.endswith(CV_PARAM_TAG_SUFFIX)
                             and element.get("accession") == "MS:1000827"
                         ):  # isolation window target m/z
                             self._precursor_mz = float(element.get("value"))
@@ -348,7 +350,7 @@ class Chromatogram(MsData):
                 if isolation_window is not None:
                     for element in isolation_window.iter():
                         if (
-                            element.tag.endswith("}cvParam")
+                            element.tag.endswith(CV_PARAM_TAG_SUFFIX)
                             and element.get("accession") == "MS:1000827"
                         ):  # isolation window target m/z
                             self._product_mz = float(element.get("value"))

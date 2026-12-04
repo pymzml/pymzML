@@ -65,6 +65,14 @@ _NUMPRESS_COMPRESSIONS = {
     "ms-np-slof": ("slof", False),
 }
 
+# Binary data type cvParam names mapped to numpy dtypes.
+_BINARY_DATA_TYPES = {
+    "32-bit float": np.float32,
+    "64-bit float": np.float64,
+    "32-bit integer": np.int32,
+    "64-bit integer": np.int64,
+}
+
 
 class MsData(object):
     """
@@ -282,25 +290,11 @@ class MsData(object):
                 # numpress output is already a float64 array, the binary data
                 # type cvParam does not apply to the encoded bytes
                 return self._decodeNumpress_to_array(out_data, numpress[0][0])
-            if data_type == "32-bit float":
-                # one character code may be sufficient too (f)
-                f_type = np.float32
-                out_data = np.frombuffer(out_data, f_type)
-            elif data_type == "64-bit float":
-                # one character code may be sufficient too (d)
-                f_type = np.float64
-                out_data = np.frombuffer(out_data, f_type)
-            elif data_type == "32-bit integer":
-                # one character code may be sufficient too (i)
-                i_type = np.int32
-                out_data = np.frombuffer(out_data, i_type)
-            elif data_type == "64-bit integer":
-                # one character code may be sufficient too (l)
-                i_type = np.int64
-                out_data = np.frombuffer(out_data, i_type)
-            # TODO elif data_type == "null-terminated ASCII string":
-            else:
+            dtype = _BINARY_DATA_TYPES.get(data_type)
+            # TODO support "null-terminated ASCII string"
+            if dtype is None:
                 raise ValueError(f"Unsupported data type: {data_type}")
+            out_data = np.frombuffer(out_data, dtype)
         else:
             out_data = np.array([])
         return out_data
