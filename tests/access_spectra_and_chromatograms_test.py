@@ -58,18 +58,18 @@ class AccessSpectraAndChromatogramsTest(unittest.TestCase):
         try:
             spectrum_by_index = self.reader_with_chromatograms[0]
             spectrum_by_method = self.reader_with_chromatograms.get_spectrum(0)
-
-            self.assertIsInstance(spectrum_by_index, Spectrum)
-            self.assertIsInstance(spectrum_by_method, Spectrum)
-            self.assertEqual(spectrum_by_index.ID, spectrum_by_method.ID)
-
-            # Test accessing a spectrum by ID
-            spectrum_id = spectrum_by_index.ID
-            if isinstance(spectrum_id, str):
-                spectrum_by_id = self.reader_with_chromatograms[spectrum_id]
-                self.assertEqual(spectrum_by_index.ID, spectrum_by_id.ID)
         except IndexError:
             self.skipTest("Could not access spectrum at index 0")
+
+        self.assertIsInstance(spectrum_by_index, Spectrum)
+        self.assertIsInstance(spectrum_by_method, Spectrum)
+        self.assertEqual(spectrum_by_index.ID, spectrum_by_method.ID)
+
+        # Test accessing a spectrum by ID
+        spectrum_id = spectrum_by_index.ID
+        if isinstance(spectrum_id, str):
+            spectrum_by_id = self.reader_with_chromatograms[spectrum_id]
+            self.assertEqual(spectrum_by_index.ID, spectrum_by_id.ID)
 
     def test_get_chromatogram_method(self):
         """Test the get_chromatogram method."""
@@ -81,16 +81,16 @@ class AccessSpectraAndChromatogramsTest(unittest.TestCase):
         # Test accessing chromatogram by index
         try:
             chrom_by_index = self.reader_with_chromatograms.get_chromatogram(0)
-            self.assertTrue(hasattr(chrom_by_index, 'time') and hasattr(chrom_by_index, 'i'))
-            
-            # If we successfully got a chromatogram by index, try to get it by ID
-            chrom_id = chrom_by_index.ID
-            if chrom_id:
-                chrom_by_id = self.reader_with_chromatograms[chrom_id]
-                self.assertTrue(hasattr(chrom_by_id, 'time') and hasattr(chrom_by_id, 'i'))
-                self.assertEqual(chrom_by_id.ID, chrom_id)
         except Exception as e:
             self.skipTest(f"Could not access chromatogram at index 0: {e}")
+        self.assertTrue(hasattr(chrom_by_index, "time") and hasattr(chrom_by_index, "i"))
+
+        # If we successfully got a chromatogram by index, try to get it by ID
+        chrom_id = chrom_by_index.ID
+        if chrom_id:
+            chrom_by_id = self.reader_with_chromatograms[chrom_id]
+            self.assertTrue(hasattr(chrom_by_id, "time") and hasattr(chrom_by_id, "i"))
+            self.assertEqual(chrom_by_id.ID, chrom_id)
 
         # Test that the chromatogram count is correct
         self.assertIsNotNone(self.reader_with_chromatograms.get_chromatogram_count())
