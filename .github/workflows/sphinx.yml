@@ -15,10 +15,13 @@ jobs:
         uses: actions/checkout@v7
       - name: Set up uv
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          # --no-build exempts the project itself only from uv 0.13 on
+          version: "0.13.12"
       - name: Install and Build HTML
         run: |
-          uv sync --locked --extra test
-          uv run --locked python -m sphinx.cmd.build ./docs/source ./docs/build
+          uv sync --locked --no-build --extra test
+          uv run --locked --no-build python -m sphinx.cmd.build ./docs/source ./docs/build
       - name: Deploy HTML
         uses: JamesIves/github-pages-deploy-action@v4
         with:
