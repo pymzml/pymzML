@@ -130,32 +130,34 @@ class Factory(object):
         Add data to the graph.
 
         Arguments:
-            data (list): The data added to the graph. Must be list of  tuples with
-                the following format. Note that i can be set to 'max_intensity' for
-                setting the label position to the maximum intensity.
-                    *   (mz,i) for all styles, except label,
-                    *   (mz,i, string) for label.hoverinfo, .sticks and .triangle
-                    *   (mz1, mz2, i, string) for label.linear and .spline
+            data (list): The data added to the graph, as a list of tuples.
+                Use ``'max_intensity'`` as ``i`` to position a label at the
+                maximum intensity. Use the following tuple formats:
+
+                * ``(mz, i)`` for styles other than labels
+                * ``(mz, i, string)`` for ``label.hoverinfo``, ``label.sticks``
+                  and ``label.triangle``
+                * ``(mz1, mz2, i, string)`` for ``label.linear`` and ``label.spline``
 
         Keyword Arguments:
             color (tuple): color encoded in RGB. Default = (0,0,0)
             style (str): plotting style. Default = "sticks".
                 Currently supported styles are:
-                    *   'lines':
-                        Datapoints connected by lines
-                    *   'points':
-                        Datapoints without connection
-                    *   'sticks':
-                        Vertical line at given m/z (corresponds to centroided peaks)
-                    *   'triangle' (MS_precision, micro, tiny, small, medium, big):
-                        The top of the triangle corresponds to the given m/z, the width
-                        corresponds to he given format, e.g. 'triangle.MS_precision'
-                    *   'label.hoverinfo':
-                        Label string appears as plotly hover info
-                    *   'label.linear'   (top, medium or bottom)
-                    *   'label.spline'   (top, medium or bottom)
-                    *   'label.sticks'
-                    *   'label.triangle' (small, medium or big)
+
+                * ``lines``: data points connected by lines
+                * ``points``: data points without connections
+                * ``sticks``: vertical lines at the given m/z values
+                  (centroided peaks)
+                * ``triangle`` (``MS_precision``, ``micro``, ``tiny``,
+                  ``small``, ``medium``, or ``big``): the top of the triangle
+                  marks the given m/z. The suffix sets the width, for example
+                  ``triangle.MS_precision``.
+                * ``label.hoverinfo``: label text appears as Plotly hover info
+                * ``label.linear`` (``top``, ``medium``, or ``bottom``)
+                * ``label.spline`` (``top``, ``medium``, or ``bottom``)
+                * ``label.sticks``
+                * ``label.triangle`` (``small``, ``medium``, or ``big``)
+
             mz_range (list): Boundaries that should be added to the current
                 plot
             int_range (list): Boundaries that should be added to the current
