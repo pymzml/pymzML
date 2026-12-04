@@ -65,7 +65,7 @@ test = [
     'pytest',
     'tox',
     'sphinx',
-    'sphinx_rtd_theme',
+    'sphinx_rtd_theme>=3.0',
     'numpydoc==1.10.0',
 ]
 

@@ -65,6 +65,20 @@ _NUMPRESS_COMPRESSIONS = {
     "ms-np-slof": ("slof", False),
 }
 
+# Binary data type cvParam names (PSI-MS CV children of MS:1000518).
+FLOAT_32 = "32-bit float"
+FLOAT_64 = "64-bit float"
+INT_32 = "32-bit integer"
+INT_64 = "64-bit integer"
+
+# Binary data type cvParam names mapped to numpy dtypes.
+_BINARY_DATA_TYPES = {
+    FLOAT_32: np.float32,
+    FLOAT_64: np.float64,
+    INT_32: np.int32,
+    INT_64: np.int64,
+}
+
 
 class MsData(object):
     """
@@ -184,7 +198,7 @@ class MsData(object):
                     d_type = b_data_array.find(
                         float_type_string.format(
                             ns=self.ns,
-                            Acc=self.obo_translator["32-bit float"]["id"],
+                            Acc=self.obo_translator[FLOAT_32]["id"],
                         )
                     ).get("name")
                 except:
@@ -193,7 +207,7 @@ class MsData(object):
                         d_type = b_data_array.find(
                             float_type_string.format(
                                 ns=self.ns,
-                                Acc=self.obo_translator["64-bit float"]["id"],
+                                Acc=self.obo_translator[FLOAT_64]["id"],
                             )
                         ).get("name")
                     except:
@@ -202,7 +216,7 @@ class MsData(object):
                             d_type = b_data_array.find(
                                 float_type_string.format(
                                     ns=self.ns,
-                                    Acc=self.obo_translator["32-bit integer"]["id"],
+                                    Acc=self.obo_translator[INT_32]["id"],
                                 )
                             ).get("name")
                         except:
@@ -211,7 +225,7 @@ class MsData(object):
                                 d_type = b_data_array.find(
                                     float_type_string.format(
                                         ns=self.ns,
-                                        Acc=self.obo_translator["64-bit integer"]["id"],
+                                        Acc=self.obo_translator[INT_64]["id"],
                                     )
                                 ).get("name")
                             except:
@@ -233,7 +247,7 @@ class MsData(object):
         else:
             data = None
             d_array_length = 0
-            d_type = "64-bit float"
+            d_type = FLOAT_64
         if data is not None:
             data = data.encode("utf-8")
         else:
@@ -282,25 +296,11 @@ class MsData(object):
                 # numpress output is already a float64 array, the binary data
                 # type cvParam does not apply to the encoded bytes
                 return self._decodeNumpress_to_array(out_data, numpress[0][0])
-            if data_type == "32-bit float":
-                # one character code may be sufficient too (f)
-                f_type = np.float32
-                out_data = np.frombuffer(out_data, f_type)
-            elif data_type == "64-bit float":
-                # one character code may be sufficient too (d)
-                f_type = np.float64
-                out_data = np.frombuffer(out_data, f_type)
-            elif data_type == "32-bit integer":
-                # one character code may be sufficient too (i)
-                i_type = np.int32
-                out_data = np.frombuffer(out_data, i_type)
-            elif data_type == "64-bit integer":
-                # one character code may be sufficient too (l)
-                i_type = np.int64
-                out_data = np.frombuffer(out_data, i_type)
-            # TODO elif data_type == "null-terminated ASCII string":
-            else:
+            dtype = _BINARY_DATA_TYPES.get(data_type)
+            # "null-terminated ASCII string" arrays are not supported
+            if dtype is None:
                 raise ValueError(f"Unsupported data type: {data_type}")
+            out_data = np.frombuffer(out_data, dtype)
         else:
             out_data = np.array([])
         return out_data
@@ -327,9 +327,9 @@ class MsData(object):
             #         )
             #     )
             #     sys.exit(1)
-            if float_type == "32-bit float":
+            if float_type == FLOAT_32:
                 f_type = "f"
-            elif float_type == "64-bit float":
+            elif float_type == FLOAT_64:
                 f_type = "d"
             fmt = "{endian}{array_length}{float_type}".format(
                 endian="<", array_length=d_array_length, float_type=f_type

@@ -76,6 +76,19 @@ class StandardMzml(object):
         """
         Access the item with id 'identifier'.
 
+        The position of the shared file handler is restored afterwards, so a
+        running iteration over the same reader continues where it stopped.
+        """
+        position = self.file_handler.tell()
+        try:
+            return self._get_item(identifier)
+        finally:
+            self.file_handler.seek(position)
+
+    def _get_item(self, identifier):
+        """
+        Access the item with id 'identifier'.
+
         Either use linear, binary or interpolated search.
 
         Arguments:
@@ -160,6 +173,11 @@ class StandardMzml(object):
                                 self.seek_list[0][0], self.seek_list[-1][0]
                             )
                         )
+
+                    if target_index == self.seek_list[0][0]:
+                        # The first spectrum has no lower interpolation bound.
+                        seeker.seek(0)
+                        return self._search_linear(seeker, target_index)
 
                     element_before = self.seek_list[insert_position - 1]
                     spec_offset_m1 = target_index - element_before[0]

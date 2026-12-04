@@ -76,6 +76,7 @@ source_suffix = ".rst"
 master_doc = "index"
 
 # General information about the project.
+DOC_TITLE = "pymzML Documentation"
 project = "pymzML"
 copyright = "2017, Kösters, M., Leufken, J., Schulze, S., Sugimoto, K., Zahedi, R. P., Hippler, M., Leidel, S. A. and Fufezan, C."
 author = "Kösters, M., Leufken, J., Schulze, S., Sugimoto, K., Zahedi, R. P., Hippler, M., Leidel, S. A. and Fufezan, C."
@@ -260,7 +261,7 @@ latex_documents = [
     (
         master_doc,
         "pymzML.tex",
-        "pymzML Documentation",
+        DOC_TITLE,
         "Koesters, M. and Fufezan, C.",
         "manual",
     ),
@@ -291,7 +292,7 @@ latex_documents = [
 
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
-man_pages = [(master_doc, "pymzml", "pymzML Documentation", [author], 1)]
+man_pages = [(master_doc, "pymzml", DOC_TITLE, [author], 1)]
 
 # If true, show URL addresses after external links.
 # man_show_urls = False
@@ -306,7 +307,7 @@ texinfo_documents = [
     (
         master_doc,
         "pymzML",
-        "pymzML Documentation",
+        DOC_TITLE,
         author,
         "pymzML",
         "One line description of project.",
