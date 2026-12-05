@@ -32,7 +32,9 @@ class TestOboVersion(unittest.TestCase):
         self.obo_files = [
             resource
             for resource in files("pymzml").joinpath("obo").iterdir()
-            if resource.name.startswith("psi-ms") and resource.is_file()
+            if resource.name.startswith("psi-ms")
+            and resource.name.endswith(".obo.gz")
+            and resource.is_file()
         ]
         self.assertTrue(self.obo_files, "No bundled PSI-MS ontology files found")
 
