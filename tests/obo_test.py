@@ -10,6 +10,7 @@ import os
 sys.path.append(os.path.abspath("."))
 import unittest
 import gzip
+from importlib.resources import files
 
 
 class TestRound(unittest.TestCase):
@@ -28,17 +29,19 @@ class TestOboVersion(unittest.TestCase):
     """
 
     def setUp(self):
-        self.obodir = os.path.join(
-            os.path.abspath(os.path.dirname(__file__)), os.pardir, "pymzml", "obo"
-        )
-        self.obo_files = [f for f in os.listdir(self.obodir) if f.startswith("psi-ms")]
+        self.obo_files = [
+            resource
+            for resource in files("pymzml").joinpath("obo").iterdir()
+            if resource.name.startswith("psi-ms") and resource.is_file()
+        ]
+        self.assertTrue(self.obo_files, "No bundled PSI-MS ontology files found")
 
     def _check_version(self, a, b):
         assert a == b
 
-    def _get_file_version(self, file_path):
+    def _get_file_version(self, resource):
         v = ""
-        with gzip.open(file_path, "r") as f:
+        with resource.open("rb") as raw, gzip.open(raw, "rb") as f:
             for line in f:
                 if line.decode().strip().startswith("data-version"):
                     v = line.decode().split(":")[-1].strip()
@@ -48,9 +51,9 @@ class TestOboVersion(unittest.TestCase):
         return v
 
     def test_version(self):
-        for fn in self.obo_files:
-            v = self._get_file_version(os.path.join(self.obodir, fn))
-            _v = fn[7:-7].strip()
+        for resource in self.obo_files:
+            v = self._get_file_version(resource)
+            _v = resource.name[7:-7].strip()
             self._check_version(v, _v)
 
 
