@@ -1624,11 +1624,12 @@ class Spectrum(MsData):
                 two spectra.
 
         Note:
-            Spectra data is transformed into an n-dimensional vector,
-            where m/z values are binned in bins of 10 m/z and the intensities
-            are added up. Then the cosine is calculated between those two
-            vectors. The more similar the specs are, the closer the value is
-            to 1.
+            This method uses the raw peaks from both spectra. For spectra
+            created manually, assign an array of (m/z, intensity) pairs to
+            each with ``spectrum.set_peaks(peaks, "raw")``. Each m/z value
+            is rounded to ``round_precision`` decimal places, and peaks
+            with the same rounded m/z have their intensities summed before
+            the cosine is calculated.
         """
         assert isinstance(spec2, Spectrum), "Spectrum 2 is not a pymzML spectrum"
 
