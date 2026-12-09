@@ -220,7 +220,7 @@ class runTest(unittest.TestCase):
 
     def test_read_custom_regex(self):
         custom_regex_file = os.path.join(
-            os.path.dirname(__file__), "data", "Manuels_custom_ids.mzML"
+            os.path.dirname(__file__), os.pardir, "data", "Manuels_custom_ids.mzML"
         )
         reader = run.Reader(
             custom_regex_file,

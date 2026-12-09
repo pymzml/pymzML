@@ -18,6 +18,8 @@ jobs:
     strategy:
       matrix:
         python: ["3.13", "3.14"]
+        # full: all optional dependencies; minimal: none, optional tests skip
+        tox_env: ["py", "minimal"]
     steps:
       - uses: actions/checkout@v7
       - name: Setup Python
@@ -27,4 +29,4 @@ jobs:
       - name: install tox
         run: pip install --only-binary :all: "tox==4.32.0"
       - name: Tox
-        run: tox -e py
+        run: tox -e ${{ matrix.tox_env }}
