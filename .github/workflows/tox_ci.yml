@@ -10,7 +10,7 @@ jobs:
         with:
           python-version: 3.13
       - name: install black
-        run: pip install --only-binary :all: "black==26.5.1"
+        run: 'pip install --only-binary :all: "black==26.5.1"'
       - name: run black
         run: black --check pymzml
   build:
@@ -27,6 +27,6 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: install tox
-        run: pip install --only-binary :all: "tox==4.32.0"
+        run: 'pip install --only-binary :all: "tox==4.32.0"'
       - name: Tox
         run: tox -e ${{ matrix.tox_env }}
