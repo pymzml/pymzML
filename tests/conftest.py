@@ -1,0 +1,24 @@
+"""Shared configuration for the pymzML test suite.
+
+The suite is organised in layers (see CONTRIBUTING.rst, "Test suite layout").
+This file registers the markers every layer uses and is the source of their
+descriptions. Optional dependencies are handled per test module with
+``pytest.importorskip``, never with top-level imports.
+"""
+
+MARKERS = {
+    "contract": "behaviour pymzML commits to keep, also in v3",
+    "characterisation": "records what pymzML does today; v3 may change it on purpose",
+    "full_matrix": (
+        "full file-variant grid for journeys that run on one representative "
+        "variant on PRs (nightly and release runs); access journeys always run "
+        "on the full grid and don't use this marker"
+    ),
+    "corpus": "runs against the reference corpus of real-world files (nightly runs)",
+    "bench": "speed benchmark (release and manual runs only)",
+}
+
+
+def pytest_configure(config):
+    for name, description in MARKERS.items():
+        config.addinivalue_line("markers", f"{name}: {description}")

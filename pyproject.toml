@@ -69,6 +69,10 @@ test = [
     'numpydoc==1.10.0',
 ]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
+
 [tool.hatch.version]
 source = "versioningit"
 
