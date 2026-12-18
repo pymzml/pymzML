@@ -17,7 +17,7 @@ jobs:
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           # --no-build exempts the project itself only from uv 0.13 on
-          version: "0.13.12"
+          version: "0.14.0"
       - name: Install and Build HTML
         run: |
           uv sync --locked --no-build --extra test
