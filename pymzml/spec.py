@@ -1521,15 +1521,17 @@ class Spectrum(MsData):
         Returns:
             extrema (tuple) : tuple of minimal and maximum m/z or intensity
 
+        Raises:
+            ValueError: if *key* is not "mz" or "i"
+
         """
         available_extreme_values = ["mz", "i"]
         if key not in available_extreme_values:
-            logger.warning(
+            raise ValueError(
                 "Do not understand extreme request: '{0}'; available values are: {1}".format(
                     key, available_extreme_values
                 )
             )
-            exit()
         if self._extreme_values is None:
             self._extreme_values = {}
         try:
