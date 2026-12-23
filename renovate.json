@@ -1,18 +1,24 @@
 {
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:base"
+    "config:recommended"
   ],
-  "pip_requirements": {
-    "enabled": true,
-    "schedule": "before 6am on the first day of the month",
-    "ignoreUnstable": true
-  },
-  "pip_setup": {
-    "enabled": true,
-    "schedule": "before 6am on the first day of the month",
-    "ignoreUnstable": true
-  },
   "patch": {"enabled": false},
-  "separateMinorPatch": true
-
+  "separateMinorPatch": true,
+  "packageRules": [
+    {
+      "description": "One monthly PR for all Python dependencies in pyproject.toml",
+      "matchManagers": ["pep621"],
+      "groupName": "python dependencies",
+      "schedule": ["before 6am on the first day of the month"],
+      "ignoreUnstable": true
+    }
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"]
+  },
+  "vulnerabilityAlerts": {
+    "groupName": "security updates"
+  }
 }
