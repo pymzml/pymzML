@@ -219,6 +219,13 @@ class SpectrumTest(unittest.TestCase):
         self.assertEqual(extreme_vals_mz, (1, 10000))
         self.assertEqual(extreme_vals_i, (1, 10000))
 
+    def test_extreme_values_unknown_key(self):
+        """ """
+        with self.assertRaises(ValueError) as cm:
+            self.spec.extreme_values("zz")
+        self.assertIn("zz", str(cm.exception))
+        self.assertIn("mz", str(cm.exception))
+
     def test_has_peak(self):
         """ """
         i = self.spec.peaks("centroided")[1][0]
