@@ -968,55 +968,35 @@ class Spectrum(MsData):
             selected_precursors (list):
         """
         if self._selected_precursors is None:
-            selected_precursor_mzs = self.element.findall(
-                ".//*[@accession='MS:1000744']"
-            )
-            selected_precursor_is = self.element.findall(
-                ".//*[@accession='MS:1000042']"
-            )
-            selected_precursor_cs = self.element.findall(
-                ".//*[@accession='MS:1000041']"
-            )
+            selected_precursors = []
             precursors = self.element.findall(
                 "./{ns}precursorList/{ns}precursor".format(ns=self.ns)
             )
-
-            mz_values = []
-            i_values = []
-            charges = []
-            ids = []
-            for obj in selected_precursor_mzs:
-                mz = obj.get("value")
-                mz_values.append(float(mz))
-            for obj in selected_precursor_is:
-                i = obj.get("value")
-                i_values.append(float(i))
-            for obj in selected_precursor_cs:
-                c = obj.get("value")
-                charges.append(int(c))
             for prec in precursors:
                 spec_ref = prec.get("spectrumRef")
+                precursor_id = None
                 if spec_ref is not None:
-                    ids.append(
-                        regex_patterns.SPECTRUM_ID_PATTERN.search(spec_ref).group(1)
-                    )
-                else:
-                    ids.append(None)
-                # ids.append()
-            self._selected_precursors = []
-            for pos, mz in enumerate(mz_values):
-                dict_2_save = {"mz": mz}
-                for key, list_of_values in [
-                    ("i", i_values),
-                    ("charge", charges),
-                    ("precursor id", ids),
-                    ("element", precursors),
-                ]:
-                    try:
-                        dict_2_save[key] = list_of_values[pos]
-                    except:
+                    precursor_id = regex_patterns.SPECTRUM_ID_PATTERN.search(
+                        spec_ref
+                    ).group(1)
+                for ion in prec.findall(
+                    "./{ns}selectedIonList/{ns}selectedIon".format(ns=self.ns)
+                ):
+                    mz = ion.find(".//*[@accession='MS:1000744']")
+                    if mz is None:
                         continue
-                self._selected_precursors.append(dict_2_save)
+                    dict_2_save = {"mz": float(mz.get("value"))}
+                    for key, accession, value_type in [
+                        ("i", "MS:1000042", float),
+                        ("charge", "MS:1000041", int),
+                    ]:
+                        param = ion.find(".//*[@accession='{0}']".format(accession))
+                        if param is not None:
+                            dict_2_save[key] = value_type(param.get("value"))
+                    dict_2_save["precursor id"] = precursor_id
+                    dict_2_save["element"] = prec
+                    selected_precursors.append(dict_2_save)
+            self._selected_precursors = selected_precursors
 
         return self._selected_precursors
 

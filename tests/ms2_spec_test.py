@@ -1,6 +1,7 @@
 import sys
 import os
 import unittest
+from xml.etree import ElementTree
 
 sys.path.append(os.path.abspath("."))
 
@@ -9,6 +10,24 @@ from pymzml.spec import PROTON
 import pymzml.run as run
 import test_file_paths
 import numpy as np
+
+
+def _spectrum_with_precursors(*precursors):
+    """Build a spectrum from (scan, [{accession: value}, ...]) precursors."""
+    spectrum = ElementTree.Element("spectrum")
+    precursor_list = ElementTree.SubElement(spectrum, "precursorList")
+    for scan, ions in precursors:
+        precursor = ElementTree.SubElement(
+            precursor_list, "precursor", spectrumRef="scan={0}".format(scan)
+        )
+        ion_list = ElementTree.SubElement(precursor, "selectedIonList")
+        for params in ions:
+            ion = ElementTree.SubElement(ion_list, "selectedIon")
+            for accession, value in params.items():
+                ElementTree.SubElement(
+                    ion, "cvParam", accession=accession, value=str(value)
+                )
+    return pymzml.spec.Spectrum(spectrum)
 
 
 class SpectrumMS2Test(unittest.TestCase):
@@ -48,6 +67,40 @@ class SpectrumMS2Test(unittest.TestCase):
         assert selected_precursor[0]["mz"] == 443.711242675781
         assert selected_precursor[0]["i"] == 0.0
         assert selected_precursor[0]["precursor id"] is None
+
+    def test_selected_precursors_with_missing_values(self):
+        spec = _spectrum_with_precursors(
+            (2, [{"MS:1000744": 300.1}]),
+            (2, [{"MS:1000744": 400.2, "MS:1000042": 50.0}]),
+            (1, [{"MS:1000744": 700.3, "MS:1000042": 9000.0, "MS:1000041": 3}]),
+        )
+        values = [
+            {k: v for k, v in p.items() if k in ("mz", "i", "charge")}
+            for p in spec.selected_precursors
+        ]
+        self.assertEqual(
+            values,
+            [
+                {"mz": 300.1},
+                {"mz": 400.2, "i": 50.0},
+                {"mz": 700.3, "i": 9000.0, "charge": 3},
+            ],
+        )
+
+    def test_selected_precursors_with_two_ions_in_one_precursor(self):
+        spec = _spectrum_with_precursors(
+            (2, [{"MS:1000744": 300.1}, {"MS:1000744": 301.1}]),
+            (1, [{"MS:1000744": 700.3}]),
+        )
+        ids = [p["precursor id"] for p in spec.selected_precursors]
+        self.assertEqual(ids, ["2", "2", "1"])
+
+    def test_selected_precursors_raise_on_every_access(self):
+        spec = _spectrum_with_precursors((2, [{"MS:1000744": 300.1}]))
+        spec.element.find("precursorList/precursor").set("spectrumRef", "S1F2")
+        for _ in range(2):
+            with self.assertRaises(AttributeError):
+                spec.selected_precursors
 
     def test_ion_mode(self):
         assert self.spec["positive scan"] is True
