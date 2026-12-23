@@ -138,5 +138,43 @@ class FirstSpectrumTest(unittest.TestCase):
                             reader[index]
 
 
+class UnindexedTest(unittest.TestCase):
+    def write_mzml(self, ids, padding):
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        path = os.path.join(tmpdir.name, "unindexed.mzML")
+        spectra = "".join(
+            f'<spectrum index="{index}" id="{native_id}" defaultArrayLength="0">\n'
+            f'<userParam name="padding" value="{"x" * padding}"/>\n'
+            "</spectrum>\n"
+            for index, native_id in enumerate(ids)
+        )
+        with open(path, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(
+                '<?xml version="1.0" encoding="utf-8"?>\n'
+                '<mzML xmlns="http://psi.hupo.org/ms/mzml" version="1.1.0">'
+                f'<run id="r">\n<spectrumList count="{len(ids)}">\n'
+                f"{spectra}</spectrumList></run></mzML>\n"
+            )
+        return path
+
+    def test_getitem_without_index_small_file(self):
+        path = self.write_mzml([f"scan={k}" for k in range(1, 6)], padding=1000)
+        for k in range(1, 6):
+            with Reader(path) as reader:
+                self.assertEqual(reader[k].ID, k)
+
+    def test_jump_lands_inside_spectrum_tag(self):
+        # with this size a jump to ID 299 lands one byte after the "<"
+        path = self.write_mzml([f"scan={k}" for k in range(1, 301)], padding=1000)
+        with Reader(path) as reader:
+            self.assertEqual(reader[299].ID, 299)
+
+    def test_open_small_file_with_non_numeric_ids(self):
+        path = self.write_mzml(["scan=1", "blank"], padding=10)
+        with Reader(path) as reader:
+            self.assertEqual(reader[1].ID, 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=3)
