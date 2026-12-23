@@ -35,7 +35,7 @@ if not hasattr(sys, "version_info") or sys.version_info < (3, 13):
 # Set version
 from importlib.metadata import version
 
-__version__ = version("pymzml").rstrip(".dev0")
+__version__ = version("pymzml").removesuffix(".dev0")
 
 # Imports of individual modules
 import pymzml.run

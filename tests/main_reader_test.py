@@ -232,5 +232,32 @@ class runTest(unittest.TestCase):
         assert ids == list(range(1, 11))
 
 
+class PackageVersionTest(unittest.TestCase):
+    def test_version_removes_only_exact_dev0_suffix(self):
+        import importlib
+        from unittest import mock
+
+        import pymzml
+
+        original_version = pymzml.__version__
+        original_version_fn = pymzml.version
+        try:
+            for raw, expected in [
+                ("2.7.0", "2.7.0"),
+                ("2.6.0", "2.6.0"),
+                ("2.5.10", "2.5.10"),
+                ("3.0.0", "3.0.0"),
+                ("2.7.3.dev0", "2.7.3"),
+                ("2.7.3.dev1", "2.7.3.dev1"),
+                ("2.7.0.dev0", "2.7.0"),
+            ]:
+                with mock.patch("importlib.metadata.version", return_value=raw):
+                    importlib.reload(pymzml)
+                    self.assertEqual(pymzml.__version__, expected)
+        finally:
+            pymzml.__version__ = original_version
+            pymzml.version = original_version_fn
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=3)
