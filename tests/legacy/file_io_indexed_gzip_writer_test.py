@@ -16,14 +16,14 @@ class GSGWTest(unittest.TestCase):
     """
 
     def setUp(self):
-        self.paths = [os.path.join(os.path.dirname(__file__), "data", "unittest.mzml")]
+        self.paths = [os.path.join(os.path.dirname(__file__), os.pardir, "data", "unittest.mzml")]
         self.Writer = GSGW(
             self.paths[0],
             max_idx=80,
             max_idx_len=8,
             max_offset_len=8,
             output_path=os.path.abspath(
-                os.path.join(".", "tests", "data", "unittest.mzml")
+                os.path.join(os.path.dirname(__file__), os.pardir, "data", "unittest.mzml")
             ),
         )
 
@@ -32,13 +32,13 @@ class GSGWTest(unittest.TestCase):
         self.Writer.close()
         try:
             os.remove(
-                os.path.abspath(os.path.join(".", "tests", "data", "unittest.mzml"))
+                os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir, "data", "unittest.mzml"))
             )
         except FileNotFoundError:
             pass
         try:
             os.remove(
-                os.path.abspath(os.path.join(".", "tests", "data", "unittest2.mzml"))
+                os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir, "data", "unittest2.mzml"))
             )
         except FileNotFoundError:
             pass
@@ -49,13 +49,7 @@ class GSGWTest(unittest.TestCase):
         self.assertEqual(
             self.Writer.file_name,
             os.path.abspath(
-                os.path.join(
-                    # os.path.dirname(__file__),
-                    # 'Test',
-                    "tests",
-                    "data",
-                    "unittest.mzml",
-                )
+                os.path.join(os.path.dirname(__file__), os.pardir, "data", "unittest.mzml")
             ),
         )
 
@@ -113,7 +107,7 @@ class GSGWTest(unittest.TestCase):
         self.Writer.close()
         Decomp = zlib.decompressobj(-zlib.MAX_WBITS)
         file = open(
-            os.path.join(os.path.dirname(__file__), "data", "unittest.mzml"), "rb"
+            os.path.join(os.path.dirname(__file__), os.pardir, "data", "unittest.mzml"), "rb"
         )
         data = file.read()
         file.close()
@@ -135,6 +129,7 @@ class GSGWTest(unittest.TestCase):
         self.assertIn(1, index)
         test_file = os.path.join(
             os.path.dirname(__file__),
+            os.pardir,
             "data",
             "uncompressed",
             "CF_07062012_pH8_2_3A.mzML",
@@ -145,7 +140,7 @@ class GSGWTest(unittest.TestCase):
             max_idx_len=8,
             max_offset_len=8,
             output_path=os.path.abspath(
-                os.path.join(".", "tests", "data", "unittest2.mzml")
+                os.path.join(os.path.dirname(__file__), os.pardir, "data", "unittest2.mzml")
             ),
         )
         self.Writer.add_data(test_string, "a")

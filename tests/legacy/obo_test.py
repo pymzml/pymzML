@@ -29,7 +29,7 @@ class TestOboVersion(unittest.TestCase):
 
     def setUp(self):
         self.obodir = os.path.join(
-            os.path.abspath(os.path.dirname(__file__)), os.pardir, "pymzml", "obo"
+            os.path.abspath(os.path.dirname(__file__)), os.pardir, os.pardir, "pymzml", "obo"
         )
         self.obo_files = [f for f in os.listdir(self.obodir) if f.startswith("psi-ms")]
 

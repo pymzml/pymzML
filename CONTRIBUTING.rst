@@ -60,6 +60,75 @@ at the same time provide (a) test function(s). We have already a set of tests
 and different files, which can be used for the test. Avoid adding new test files
 if possible to keep the repo small.
 
+Test suite layout
+=================
+
+The test suite is being rebuilt (see issue #441). Until that work is done, two
+suites run side by side:
+
+* ``tests/legacy/`` holds the previous test suite. It is **frozen**: it keeps
+  running until the new suite covers its behaviour, and then it is retired test
+  by test. **Do not add new tests to it.** The only edits made to it are path
+  fixes needed after moving it there; it still writes into ``tests/data``,
+  which new tests must not do.
+* New tests go into the other folders under ``tests/`` and are written as plain
+  pytest functions (no ``unittest.TestCase`` classes). Give each new folder an
+  ``__init__.py`` so its module names can't clash with legacy modules.
+
+Run the whole suite from any directory with ``pytest`` (or ``pytest path/to/pymzML``).
+
+Markers
+=======
+
+Markers are registered and described in ``tests/conftest.py`` (``pytest
+--markers`` lists them); unknown markers are an error. In short:
+
+* ``contract``: behaviour pymzML commits to keep, also in v3.
+* ``characterisation``: records what pymzML does today; v3 may change it on purpose.
+* ``full_matrix``: the full file-variant grid for journeys that run on one
+  representative variant on PRs. Access journeys always run on the full grid.
+* ``corpus``: runs against the reference corpus of real-world files (nightly runs).
+* ``bench``: speed benchmark (release and manual runs only).
+
+Select or exclude them with ``-m``, e.g. ``pytest -m "not corpus and not bench"``.
+
+Optional dependencies
+=====================
+
+Tests must run with and without the optional dependencies (``pynumpress``,
+``plotly``, ``ms_deisotope``). A test module that needs one imports it with
+``pytest.importorskip("<name>")`` at module level, never with a plain top-level
+import, so a missing dependency skips that module instead of aborting the run.
+CI runs the suite twice: with all optional dependencies (``tox -e py``) and with
+none (``tox -e minimal``).
+
+Review checklist for tests
+==========================
+
+A test that cannot fail must never be merged. Reviewers check every new test for:
+
+* At least one assertion that can actually fail. No tests without assertions,
+  no ``assertIsNotNone`` on values that can never be ``None``, no
+  ``assertIsNotNone(len(x))``.
+* Specific exceptions only. No ``assertRaises(Exception)`` or
+  ``pytest.raises(Exception)``; assert the exception type the API defines.
+* Expected values from an independent source (a specification, a reference
+  tool, a documented worked example), never computed the same way the code
+  computes them.
+* Ordered data compared in order (no ``assertCountEqual`` on m/z or intensity arrays).
+* One case per test; use parametrisation for tables of cases.
+* No test that decides at runtime, based on its data, whether to run
+  (no ``skipTest`` because a file happens to lack spectra, no ``try/except``
+  that turns a crash into a skip).
+* Only the public API (``Reader``, ``Spectrum``, ``Chromatogram``), no private
+  methods or attributes. The agreed exceptions: MS-Numpress codec tests against
+  the reference vectors, the check of the bundled OBO files, and the test
+  suite's own synthetic file generator.
+* Writes only to temporary directories (``tmp_path``), never into the source tree.
+* No timing assertions; speed belongs in ``bench`` tests.
+* The author has seen the test fail before it passed, and the pull request says
+  how (a broken input, a reverted fix, or a strict ``xfail``).
+
 
 Sphinx guide
 ************
