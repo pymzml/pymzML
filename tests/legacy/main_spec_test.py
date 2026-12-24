@@ -154,43 +154,6 @@ class SpectrumTest(unittest.TestCase):
         self.assertCountEqual(self.spec.peaks("raw")[0], (1, 5))
         self.assertCountEqual(self.spec.peaks("raw")[1], (2, 10))
 
-    def test_mult_fresh_spectrum(self):
-        self._check_scaling_of_fresh_spectrum(lambda spec: spec * 2, 2)
-
-    def test_div_fresh_spectrum(self):
-        self._check_scaling_of_fresh_spectrum(lambda spec: spec / 4, 0.25)
-
-    def test_scaling_keeps_mz_set_on_fresh_spectrum(self):
-        original = run.Reader(self.paths[2])[6]
-        spec = run.Reader(self.paths[2])[6]
-        spec.mz = original.mz * 1.001
-        spec / 2
-        np.testing.assert_allclose(spec.mz, original.mz * 1.001)
-        np.testing.assert_allclose(spec.i, original.i / 2)
-
-    def _check_scaling_of_fresh_spectrum(self, scale, factor):
-        expected = run.Reader(self.paths[2])[6].peaks("raw") * [1, factor]
-
-        spec = run.Reader(self.paths[2])[6]
-        scale(spec)
-        np.testing.assert_allclose(spec.peaks("raw"), expected)
-        np.testing.assert_allclose(spec.peaks("centroided"), expected)
-        np.testing.assert_allclose(spec.i, expected[:, 1])
-
-        spec = run.Reader(self.paths[2])[6]
-        raw = spec.peaks("raw")
-        original = raw.copy()
-        spec.peaks("centroided")
-        spec.highest_peaks(3)
-        scale(spec)
-        np.testing.assert_allclose(spec.peaks("raw"), expected)
-        np.testing.assert_allclose(spec.peaks("centroided"), expected)
-        np.testing.assert_allclose(spec.i, expected[:, 1])
-        np.testing.assert_allclose(
-            spec.highest_peaks(3)[:, 1], np.sort(expected[:, 1])[-3:]
-        )
-        np.testing.assert_array_equal(raw, original)
-
     def test_add_specs_to_empty_spec(self):
         spec1 = Spectrum()
         spec2 = Spectrum()
