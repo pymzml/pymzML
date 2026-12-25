@@ -195,8 +195,14 @@ class Reader(object):
         Access spectrum or chromatogram with native id 'identifier'.
 
         Arguments:
-            identifier (str or int): last number in the id tag of the spectrum
-                element or a chromatogram identifier like 'TIC'
+            identifier (str or int): the spectrum's native ID (the ``id``
+                attribute of its element, e.g.
+                ``'controllerType=0 controllerNumber=1 scan=42'``), a scan number,
+                or a chromatogram identifier like 'TIC'. An integer is a scan
+                number (the number at the end of the native ID, such as 42 in
+                ``scan=42``), not the spectrum's position in the file:
+                ``run[1]`` is the spectrum with scan number 1, not the second
+                spectrum.
 
         Returns:
             spectrum (Spectrum or Chromatogram): spectrum/chromatogram object
@@ -474,15 +480,16 @@ class Reader(object):
         Access spectrum with the given identifier.
 
         Arguments:
-            identifier (str or int): Either a string identifier or an index (0-based)
-                to access spectra in order.
+            identifier (str or int): Either a native ID or a scan number. An
+                integer is a scan number, not a 0-based position in the file;
+                see :py:meth:`__getitem__`.
 
         Returns:
             spectrum (Spectrum): spectrum object with the given identifier
 
         Note:
             This method provides the same functionality as using the indexing syntax
-            (e.g., run[0]), but with a more explicit method name.
+            (e.g., run[1]), but with a more explicit method name.
         """
         return self[identifier]
 

@@ -37,3 +37,14 @@ The codec tests duplicate the pynumpress ones above. The integer and fixed-point
 tests (`test_enc_int_*`, `test_dec_int_*`, `test_encodeInt_*`, `test_encode_4096`,
 `test_encode_decode_int`, `test_encode_decode_fixed_point`) call private helpers
 of the pure-Python implementation and need no replacement.
+
+## Access journeys (#443)
+
+New tests: `tests/journeys/access_test.py`, on a generated plain file with an
+mzML index and Thermo native IDs.
+
+### `iterate_after_getitem_test.py`: can be deleted
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_iteration_after_getitem_yields_all_spectra` | `test_iteration_after_random_access_yields_every_spectrum` (random access by native ID instead of scan number; both take the same lookup path), `test_random_access_during_iteration_does_not_disturb_it` |

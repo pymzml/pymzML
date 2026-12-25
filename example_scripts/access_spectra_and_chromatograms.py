@@ -18,10 +18,11 @@ def main(mzml_file):
     # Initialize with skip_chromatogram=False to include chromatograms during iteration
     run = pymzml.run.Reader(mzml_file, skip_chromatogram=False)
 
-    # Access the first spectrum using indexing (traditional way)
-    print("\nAccessing first spectrum using indexing (run[0]):")
+    # Access a spectrum by scan number using indexing (traditional way);
+    # an integer key is a scan number, not a position in the file
+    print("\nAccessing spectrum with scan number 1 using indexing (run[1]):")
     try:
-        spectrum = run[0]
+        spectrum = run[1]
         print(f"Spectrum ID: {spectrum.ID}")
         print(f"MS Level: {spectrum.ms_level}")
         print(f"Retention Time: {spectrum.scan_time_in_minutes()} minutes")
@@ -29,10 +30,10 @@ def main(mzml_file):
     except Exception as e:
         print(f"Error accessing spectrum: {e}")
 
-    # Access the first spectrum using the new get_spectrum method
-    print("\nAccessing first spectrum using get_spectrum(0):")
+    # Access the same spectrum using the new get_spectrum method
+    print("\nAccessing spectrum with scan number 1 using get_spectrum(1):")
     try:
-        spectrum = run.get_spectrum(0)
+        spectrum = run.get_spectrum(1)
         print(f"Spectrum ID: {spectrum.ID}")
         print(f"MS Level: {spectrum.ms_level}")
         print(f"Retention Time: {spectrum.scan_time_in_minutes()} minutes")

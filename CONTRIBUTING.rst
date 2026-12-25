@@ -75,6 +75,18 @@ suites run side by side:
   pytest functions (no ``unittest.TestCase`` classes). Give each new folder an
   ``__init__.py`` so its module names can't clash with legacy modules.
 
+  * ``tests/generator/`` writes synthetic mzML files with known contents into a
+    temporary directory (``write_mzml(tmp_path)``) and checks its own output
+    against the mzML 1.1 schema (``lxml``, a test-only dependency). Prefer a
+    generated file to a new file in ``tests/data``.
+  * ``tests/journeys/`` reads those files through the public API (``Reader``,
+    ``Spectrum``, ``Chromatogram``). Every access asserts that the returned
+    spectrum has the native ID that was asked for. Each journey test carries
+    exactly one of the markers ``contract`` or ``characterisation``; a test
+    with neither or both stops the run.
+  * ``tests/unit/`` checks the few lower seams the public API can't reach
+    (MS-Numpress reference vectors).
+
 Run the whole suite from any directory with ``pytest`` (or ``pytest path/to/pymzML``).
 
 Markers

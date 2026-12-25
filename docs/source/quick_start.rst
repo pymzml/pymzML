@@ -30,7 +30,14 @@ no matter if an index was included into the file or not.
     import pymzml
 
     run = pymzml.run.Reader( 'tests/data/BSA1.mzML.gz' )
-    spectrum_with_id_2540 = run[ 2540 ]
+    spectrum_with_scan_number_2540 = run[ 2540 ]
+
+An integer key is a **scan number**: the number at the end of the spectrum's
+native ID (the ``id`` attribute of the spectrum element), for example 42 in
+``controllerType=0 controllerNumber=1 scan=42``. It is not the spectrum's
+position in the file: ``run[1]`` is the spectrum with scan number 1, not the
+second spectrum. The spectra in ``BSA1.mzML.gz`` have native IDs from
+``spectrum=1011`` on, so ``run[2540]`` returns ``spectrum=2540``.
 
 
 Reading mzML indices with a custom regular expression
