@@ -67,6 +67,8 @@ test = [
     'sphinx',
     'sphinx_rtd_theme>=3.0',
     'numpydoc==1.11.0',
+    # validates generated test files against the mzML schema; tests only
+    'lxml',
 ]
 
 [tool.pytest.ini_options]
