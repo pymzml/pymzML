@@ -27,7 +27,12 @@ EXPECTED = TESTS / "expected"
 # document in another container. The first is read on every PR, the others in
 # full_matrix runs.
 FILES = {
-    "example.mzML": ["example.mzML", "example.mzML.gz", "example.mzML.idx.gz"],
+    "example.mzML": [
+        "example.mzML",
+        "example.mzML.gz",
+        "example.mzML.idx.gz",
+        "bla.idx.gz",
+    ],
     "mini.chrom.mzML": [
         "mini.chrom.mzML",
         "mini.chrom.mzML.gz",
@@ -42,7 +47,8 @@ FILES = {
 SOURCE = {file: source for source, files in FILES.items() for file in files}
 
 # Files with MS-Numpress arrays. Decoding them needs the optional pynumpress;
-# without it only their cases are skipped, not the module.
+# without it only their cases are skipped, not the module. That includes their
+# metadata cases, because read_with_pymzml() decodes every array of a file.
 NUMPRESS = {"mini_numpress.chrom.mzML"}
 NEEDS_PYNUMPRESS = pytest.mark.skipif(
     importlib.util.find_spec("pynumpress") is None, reason="needs pynumpress"
@@ -66,7 +72,9 @@ PYMZML_WRONG = {
 
 # Decided as both right: pymzML returns chromatogram times in the unit the file
 # declares, OpenMS converts them to seconds. Seconds per declared unit, by (file
-# OpenMS read, native ID); a chromatogram not listed declares seconds.
+# OpenMS read, native ID); a chromatogram not listed declares seconds. pymzML
+# has no accessor for the unit, so a new chromatogram in another unit fails
+# test_chromatogram_time_array until it is listed here.
 CHROMATOGRAM_TIME_UNIT_SECONDS = {("example.mzML", "TIC"): 60}
 
 
@@ -279,8 +287,10 @@ def test_spectrum_ms_level(file, expected):
 def test_spectrum_retention_time(file, expected):
     """OpenMS converts retention times to seconds, pymzML to minutes.
 
-    Converting pymzML's value to seconds is one multiplication, so the two may
-    differ by one rounding step: a relative 2**-52.
+    Each rounding is within half a step, a relative 2**-53, and the two sides
+    together take at most two: for a file in seconds pymzML divides and the test
+    multiplies by 60 while OpenMS keeps the value; for a file in minutes both
+    sides multiply once. So they agree within 2**-52.
     """
     spectrum = read_with_pymzml(file)["spectra"][expected["native_id"]]
 
@@ -327,16 +337,16 @@ def test_spectrum_meta_value(file, spectrum_id, meta_name, expected):
 def test_chromatogram_time_array(file, expected):
     """Both decode the same 64-bit floats; OpenMS gives them in seconds.
 
-    Converting pymzML's times to seconds is one multiplication, so they may
-    differ by one rounding step: a relative 2**-52.
+    Converting to seconds is at most one multiplication on each side, each
+    rounding within a relative 2**-53, so they agree within 2**-52.
     """
-    seconds = CHROMATOGRAM_TIME_UNIT_SECONDS.get(
+    seconds_per_unit = CHROMATOGRAM_TIME_UNIT_SECONDS.get(
         (SOURCE[file], expected["native_id"]), 1
     )
     actual = read_with_pymzml(file)["chromatograms"][expected["native_id"]]["time"]
     openms = expected_arrays(SOURCE[file])[f"chromatogram {expected['index']} time"]
 
-    np.testing.assert_allclose(actual * seconds, openms, rtol=2**-52, atol=0)
+    np.testing.assert_allclose(actual * seconds_per_unit, openms, rtol=2**-52, atol=0)
 
 
 @pytest.mark.parametrize(
