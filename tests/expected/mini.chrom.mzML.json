@@ -1,0 +1,33 @@
+{
+ "chromatograms": [
+  {
+   "chromatogram_type": "selected reaction monitoring chromatogram",
+   "index": 0,
+   "native_id": "DECOY_24891_FLEQHGVNFQEINIDEHPEK/3_y6",
+   "precursor_mz": 808.4924,
+   "product_mz": 689.347785870371
+  },
+  {
+   "chromatogram_type": "selected reaction monitoring chromatogram",
+   "index": 1,
+   "native_id": "4092_IEVLDYQAGDEAGIK/2_y7",
+   "precursor_mz": 810.9094,
+   "product_mz": 689.3548
+  },
+  {
+   "chromatogram_type": "selected reaction monitoring chromatogram",
+   "index": 2,
+   "native_id": "54036_LEKELEEKKEALELAIDQASR/3_y6",
+   "precursor_mz": 814.7744,
+   "product_mz": 689.3626
+  }
+ ],
+ "provenance": {
+  "generator": "scripts/generate_expected.py",
+  "input": "mini.chrom.mzML",
+  "openms_version": "3.6.0",
+  "pyopenms_version": "3.6.0",
+  "sha256": "684d0325cd53298020ee9cfc3ce09f9c0b27e8928baaeb4fe4c7cb10e1fe4b94"
+ },
+ "spectra": []
+}

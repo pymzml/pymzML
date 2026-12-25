@@ -84,8 +84,15 @@ suites run side by side:
     spectrum has the native ID that was asked for. Each journey test carries
     exactly one of the markers ``contract`` or ``characterisation``; a test
     with neither or both stops the run.
-  * ``tests/unit/`` checks the few lower seams the public API can't reach
-    (MS-Numpress reference vectors).
+  * ``tests/unit/`` checks decoding and metadata against independent sources
+    of truth: the MS-Numpress reference vectors, and what OpenMS reads from the
+    files in ``tests/data``.
+  * ``tests/expected/`` holds OpenMS's reading of those files, written by
+    ``scripts/generate_expected.py`` and committed, so OpenMS never runs in CI.
+    Never edit these files by hand; regenerate them (see the README there).
+    Where OpenMS and pymzML disagree, a maintainer decides which is right and
+    records the decision in ``tests/unit/openms_expected_test.py``, never in the
+    generated files.
 
 Run the whole suite from any directory with ``pytest`` (or ``pytest path/to/pymzML``).
 
