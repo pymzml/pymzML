@@ -51,7 +51,10 @@ class FileInterface(object):
         """
         if isinstance(path_or_file, BytesIO):
             return bytesMzml.BytesMzml(
-                path_or_file, self.encoding, self.build_index_from_scratch
+                path_or_file,
+                self.encoding,
+                self.build_index_from_scratch,
+                index_regex=self.index_regex,
             )
         if path_or_file.endswith(".gz"):
             if self._indexed_gzip(path_or_file):
