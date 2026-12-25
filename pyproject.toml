@@ -52,11 +52,11 @@ Repository = "https://github.com/pymzml/pymzML"
 full = [
     'plotly<5.0',
     'matplotlib',
-    'pynumpress>=0.0.4',
+    'pynumpress>=0.2.0',
     'ms_deisotope==0.0.14',
 ]
 plot = ['plotly<5.0', 'matplotlib',]
-pynumpress = ['pynumpress>=0.0.4',]
+pynumpress = ['pynumpress>=0.2.0',]
 deconvolution = ['ms_deisotope==0.0.14',]
 test = [
     'cython',

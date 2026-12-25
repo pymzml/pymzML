@@ -94,14 +94,6 @@ SLOF = [
 # place on top of the codec's own rounding.
 FLOAT_ERROR = 4 * np.finfo(np.float64).eps
 
-SINGLE_VALUE_BUG = pytest.mark.xfail(
-    raises=ValueError,
-    strict=True,
-    reason="pynumpress 0.1.5 rejects linear data holding a single value, "
-    "which the reference implementation decodes",
-)
-
-
 def as_uint8(encoded_hex):
     return np.frombuffer(bytes.fromhex(encoded_hex), dtype=np.uint8)
 
@@ -139,7 +131,6 @@ def test_decode_linear(values, fixed_point, encoded):
     assert_decoded_linear(result, values, fixed_point)
 
 
-@SINGLE_VALUE_BUG
 def test_decode_linear_single_value():
     result = pynumpress.decode_linear(as_uint8(LINEAR_SINGLE))
     assert_decoded_linear(result, [100.0], 1e5)
@@ -309,7 +300,6 @@ def test_read_spectrum_with_a_codec_per_array(read_spectrum):
 
 
 @pytest.mark.contract
-@SINGLE_VALUE_BUG
 def test_read_linear_spectrum_single_value(read_spectrum):
     spectrum = read_spectrum(1, (MZ_ARRAY, LINEAR_TERM, plain(LINEAR_SINGLE)))
     assert_decoded_linear(spectrum.mz, [100.0], 1e5)
