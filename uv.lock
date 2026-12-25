@@ -1127,8 +1127,8 @@ requires-dist = [
     { name = "numpydoc", marker = "extra == 'test'", specifier = "==1.11.0" },
     { name = "plotly", marker = "extra == 'full'", specifier = "<5.0" },
     { name = "plotly", marker = "extra == 'plot'", specifier = "<5.0" },
-    { name = "pynumpress", marker = "extra == 'full'", specifier = ">=0.0.4" },
-    { name = "pynumpress", marker = "extra == 'pynumpress'", specifier = ">=0.0.4" },
+    { name = "pynumpress", marker = "extra == 'full'", specifier = ">=0.2.0" },
+    { name = "pynumpress", marker = "extra == 'pynumpress'", specifier = ">=0.2.0" },
     { name = "pytest", marker = "extra == 'test'" },
     { name = "regex" },
     { name = "sphinx", marker = "extra == 'test'" },
@@ -1139,22 +1139,22 @@ provides-extras = ["deconvolution", "full", "plot", "pynumpress", "test"]
 
 [[package]]
 name = "pynumpress"
-version = "0.1.5"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8d/1a/e363fb5ee0b22bdb0edb47dd49d6d853145d4bfaa62f7ab17a032203e15b/pynumpress-0.1.5.tar.gz", hash = "sha256:1de50c64a9a9d419f289440e78c7126fdf779c8f8c1e0e8b31c849c4d3b54834", size = 145351, upload-time = "2026-08-26T00:30:16.422Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/08/0b/6262728bde3d7d1c34896fa94de9fffe9c29fde17c25356e4f9f91c36a06/pynumpress-0.2.0.tar.gz", hash = "sha256:e4cdd0c2b684d9d373df1272172673a5b3593993fb5ac93c686b89c7ea0a5098", size = 145716, upload-time = "2026-12-25T03:19:47.5Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/c9/063274b81343b0e1feb6f857cd6a7ceed1e16ac0131b97b0072c58acf07f/pynumpress-0.1.5-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:ec1e3680fc6e33727c2838b969cf98ab878d74f9836456be0cce1f78ddf81692", size = 88146, upload-time = "2026-08-26T00:30:05.837Z" },
-    { url = "https://files.pythonhosted.org/packages/30/05/c09859240c67987f0aabb008aa0f63788a7f7182e8bbb5ffb0de419d1bd7/pynumpress-0.1.5-cp313-cp313-manylinux_2_34_x86_64.whl", hash = "sha256:7e5d8ddb7977d9660ccd16aab78c341bbeae68e16479496030d17d0cd6b5f81d", size = 650590, upload-time = "2026-08-26T00:30:06.915Z" },
-    { url = "https://files.pythonhosted.org/packages/b6/63/6966a66087e9ebe8244b651e46c12357de0335c040e3843befd119124490/pynumpress-0.1.5-cp313-cp313-win_amd64.whl", hash = "sha256:0963732910f223ea2d8ea38356ea5abe0f3b28d45b59b0cb33172d144a9aeb72", size = 262138, upload-time = "2026-08-26T00:30:08.401Z" },
-    { url = "https://files.pythonhosted.org/packages/be/2d/568024d83eb1979791e94cd55ea539e09f9a8f2985f423828b62797af327/pynumpress-0.1.5-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:4b0a31b629b3ec5671eaaa252faeeefd8aea87ea867cb06d90fa20898ba7b80b", size = 88779, upload-time = "2026-08-26T00:30:09.385Z" },
-    { url = "https://files.pythonhosted.org/packages/dd/ee/ab0691ab148ae7fb7b2cf1aad0b1f7e13d51661028fa1f5367995d4fe80a/pynumpress-0.1.5-cp314-cp314-manylinux_2_34_x86_64.whl", hash = "sha256:9995170f7c5468aa5a9f6f7d10f14295c13bfc3f4aefb652a25e5273e1a07cf9", size = 643060, upload-time = "2026-08-26T00:30:10.567Z" },
-    { url = "https://files.pythonhosted.org/packages/17/09/a9f656758c4681df55584eb0ce85db3ff172206267bb0ceda92a7ee30f50/pynumpress-0.1.5-cp314-cp314-win_amd64.whl", hash = "sha256:d8b4654e6c04ab926bbc6c1941ca6f8419c51156275674b2b5322b4136682b0c", size = 271314, upload-time = "2026-08-26T00:30:11.751Z" },
-    { url = "https://files.pythonhosted.org/packages/69/26/c4c83dccb96b77e74c07e2be9f038f0373366176592d0e6d7208b247bb91/pynumpress-0.1.5-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:d70bfe3b384908574a9f223b5036f1b7264489d023d3b9c506b3524af6c686fb", size = 96920, upload-time = "2026-08-26T00:30:12.868Z" },
-    { url = "https://files.pythonhosted.org/packages/41/62/78ebe2964347467b7bd0f17361b9860cffb249fe6f6845879372efe19a55/pynumpress-0.1.5-cp314-cp314t-manylinux_2_34_x86_64.whl", hash = "sha256:6f4c1148d07e256ddabf18d17777d6c86de448051d490be8719d048964763458", size = 654232, upload-time = "2026-08-26T00:30:14.111Z" },
-    { url = "https://files.pythonhosted.org/packages/f3/5b/5a9a787ae3609fd9cbff005fc53e999d420fde675912007a9f0c85382b27/pynumpress-0.1.5-cp314-cp314t-win_amd64.whl", hash = "sha256:55806fda9385cd16bfb5fbf592024deab300b139e8563801fbceb73e98f45c24", size = 276122, upload-time = "2026-08-26T00:30:15.231Z" },
+    { url = "https://files.pythonhosted.org/packages/0b/53/05a2682765d33739578e31c24869ba7654ce7624782d45b1bf205447201e/pynumpress-0.2.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:5ff3bb2273069384cdea7454e053d7f4d84a9c41b4cf89b2e700b44287124ac6", size = 88426, upload-time = "2026-12-25T03:19:38.566Z" },
+    { url = "https://files.pythonhosted.org/packages/26/55/5a1c51e1c0a5c0d2165ba2f7f55924ce04bc0774728bf6530fca6bade22e/pynumpress-0.2.0-cp313-cp313-manylinux_2_34_x86_64.whl", hash = "sha256:952b2d60a09fd0d609a5fa5553d66c438c53e28046b23377428342d63275f3f8", size = 650536, upload-time = "2026-12-25T03:19:39.436Z" },
+    { url = "https://files.pythonhosted.org/packages/12/08/6d71b81b05c9d3f10c9e568f7d0e74e4e2890139781a16c2e2af535480c1/pynumpress-0.2.0-cp313-cp313-win_amd64.whl", hash = "sha256:a28acf306001ad30e0bf06d206cb6c007d9020590cc3c4ad3fc5f864fa76e2be", size = 258986, upload-time = "2026-12-25T03:19:40.636Z" },
+    { url = "https://files.pythonhosted.org/packages/43/ca/8c1e4860297995624ea159aac43c24c5771a1e61d56affa16c5127c831db/pynumpress-0.2.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:f62ad2f1e938fe1897e6e5a12635036b7bdc96cc398d8d5e907c575bdc7443c1", size = 88913, upload-time = "2026-12-25T03:19:41.576Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/c6/2110ac777d98b920f5e32d5fe064757b1633d045e6e1179fa088783277c2/pynumpress-0.2.0-cp314-cp314-manylinux_2_34_x86_64.whl", hash = "sha256:772d7608646fcc95ef0deb27c43bf47e8d87cc3e103134eee75b3f13595f7eaa", size = 642213, upload-time = "2026-12-25T03:19:42.541Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/01/6caf96a1e7158becb6faedbf0e2e762f2917f8c1126197e421d191871680/pynumpress-0.2.0-cp314-cp314-win_amd64.whl", hash = "sha256:dd4cbcfacb50a0a172d2ab9d5c7cc19fcc4d93509f480f8ca906d2b932ff3fc7", size = 267950, upload-time = "2026-12-25T03:19:43.742Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/bb/d0b75e9c15b1fb65231a3013a8c0ad91114743d62a5f859539290c36b304/pynumpress-0.2.0-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:bdc20bddea994af98565ebb1ccbe50bdfe6ab412fed66b2b47b7ad3d08a1f3fc", size = 97156, upload-time = "2026-12-25T03:19:44.709Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/6b/9ddff483e5bfc1d4c7b2905a43a0ccd4fccab5e8497f2c6075ad0f2bbd77/pynumpress-0.2.0-cp314-cp314t-manylinux_2_34_x86_64.whl", hash = "sha256:a9a1ace1610b029be55ee22c0782a7d285ad4de83cdf6e3503970b18aecc673e", size = 656523, upload-time = "2026-12-25T03:19:45.579Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/97/94a38edb92ffe2429de68b2cde500412e27bd16d9ee8d0edbad839a32b0c/pynumpress-0.2.0-cp314-cp314t-win_amd64.whl", hash = "sha256:d0ae543b89713cc5b02fb8d0aff5f3e260aab09dd86019a3b52e3fda7f5a9f89", size = 274816, upload-time = "2026-12-25T03:19:46.593Z" },
 ]
 
 [[package]]
