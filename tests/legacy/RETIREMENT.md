@@ -47,4 +47,4 @@ mzML index and Thermo native IDs.
 
 | Legacy test | Covered by |
 | --- | --- |
-| `test_iteration_after_getitem_yields_all_spectra` | `test_iteration_after_random_access_yields_every_spectrum` (random access by native ID instead of scan number; both take the same lookup path), `test_random_access_during_iteration_does_not_disturb_it` |
+| `test_iteration_after_getitem_yields_all_spectra` | `test_iteration_after_access_by_scan_number_yields_every_spectrum` (same integer key lookup through the mzML index), also `test_iteration_after_access_by_native_id_yields_every_spectrum` and `test_random_access_during_iteration_does_not_disturb_it` |

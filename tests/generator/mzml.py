@@ -25,7 +25,6 @@ class SyntheticSpectrum:
     """A spectrum as the generator wrote it."""
 
     native_id: str
-    scan_number: int
     ms_level: int
     mz: tuple[float, ...]
     intensity: tuple[float, ...]
@@ -39,7 +38,7 @@ class SyntheticFile:
     spectra: tuple[SyntheticSpectrum, ...]
 
 
-def default_spectra():
+def _spectra():
     """Five Thermo spectra, MS1 and MS2, with scan numbers 1 to 5.
 
     Every spectrum has its own peaks, so a test can tell from the arrays alone
@@ -51,7 +50,6 @@ def default_spectra():
         spectra.append(
             SyntheticSpectrum(
                 native_id=f"controllerType=0 controllerNumber=1 scan={scan_number}",
-                scan_number=scan_number,
                 ms_level=ms_level,
                 mz=(100.0 + scan_number, 200.5 + scan_number, 300.25 + scan_number),
                 intensity=(10.0 * scan_number, 20.0 * scan_number, 5.0),
@@ -60,23 +58,19 @@ def default_spectra():
     return tuple(spectra)
 
 
-def write_mzml(directory, spectra=None, name="synthetic.mzML"):
+def write_mzml(directory):
     """Write an indexed, plain mzML file into ``directory``.
 
     Arguments:
         directory (Path): folder to write into, normally pytest's ``tmp_path``.
-        spectra (tuple of SyntheticSpectrum): contents; :func:`default_spectra`
-            if not given.
-        name (str): file name.
 
     Returns:
         SyntheticFile: the path written and the spectra in it.
     """
-    if spectra is None:
-        spectra = default_spectra()
-    path = Path(directory) / name
+    spectra = _spectra()
+    path = Path(directory) / "synthetic.mzML"
     path.write_bytes(_indexed_mzml(spectra))
-    return SyntheticFile(path=path, spectra=tuple(spectra))
+    return SyntheticFile(path=path, spectra=spectra)
 
 
 def _indexed_mzml(spectra):
@@ -182,7 +176,7 @@ _HEADER = """\
     </softwareList>
     <instrumentConfigurationList count="1">
       <instrumentConfiguration id="IC1">
-        <cvParam cvRef="MS" accession="MS:1000031" name="instrument model"/>
+        <cvParam cvRef="MS" accession="MS:1001911" name="Q Exactive"/>
       </instrumentConfiguration>
     </instrumentConfigurationList>
     <dataProcessingList count="1">
