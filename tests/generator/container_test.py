@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from generator.mzml import write_mzml
+from generator.mzml import CONTAINERS, write_mzml
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
 MZML_NS = {"mzml": "http://psi.hupo.org/ms/mzml"}
@@ -23,22 +23,44 @@ def indexed_mzml_schema():
     return etree.XMLSchema(etree.parse(SCHEMA_DIR / "mzML1.1.2_idx.xsd"))
 
 
-def test_gzip_file_holds_valid_indexed_mzml(tmp_path, indexed_mzml_schema):
-    synthetic = write_mzml(tmp_path, container="gzip")
+# How to get the mzML document back out of each container, without pymzML.
+UNPACK = {
+    "plain": bytes,
+    "gzip": gzip.decompress,
+    "indexed_gzip": gzip.decompress,
+    "bytes": bytes,
+}
 
-    document = etree.fromstring(gzip.decompress(synthetic.path.read_bytes()))
 
-    assert synthetic.path.name.endswith(".mzML.gz")
+def test_every_container_has_an_unpacking_rule():
+    assert set(UNPACK) == set(CONTAINERS)
+
+
+@pytest.mark.parametrize("single_line", [False, True], ids=["lines", "single_line"])
+@pytest.mark.parametrize("container", CONTAINERS)
+def test_container_holds_valid_indexed_mzml(
+    tmp_path, indexed_mzml_schema, container, single_line
+):
+    synthetic = write_mzml(tmp_path, container=container, single_line=single_line)
+
+    document = etree.fromstring(UNPACK[container](synthetic.content))
+
     assert indexed_mzml_schema.validate(document), indexed_mzml_schema.error_log
 
 
-def test_indexed_gzip_file_holds_valid_indexed_mzml(tmp_path, indexed_mzml_schema):
-    synthetic = write_mzml(tmp_path, container="indexed_gzip")
+@pytest.mark.parametrize(
+    ("container", "file_name"),
+    [
+        ("plain", "synthetic.mzML"),
+        ("gzip", "synthetic.mzML.gz"),
+        ("indexed_gzip", "synthetic.mzML.gz"),
+    ],
+)
+def test_file_container_is_written_under_its_name(tmp_path, container, file_name):
+    synthetic = write_mzml(tmp_path, container=container)
 
-    document = etree.fromstring(gzip.decompress(synthetic.path.read_bytes()))
-
-    assert synthetic.path.name.endswith(".mzML.gz")
-    assert indexed_mzml_schema.validate(document), indexed_mzml_schema.error_log
+    assert synthetic.path == tmp_path / file_name
+    assert synthetic.path.read_bytes() == synthetic.content
 
 
 def _gsgr_index(content):
@@ -72,9 +94,10 @@ def test_gsgr_index_lists_every_scan_number_in_file_order(tmp_path):
     assert [key for key in index if key.isdigit()] == ["1", "2", "3", "4", "5"]
 
 
+@pytest.mark.parametrize("single_line", [False, True], ids=["lines", "single_line"])
 @pytest.mark.parametrize("scan_number", range(1, 6))
-def test_gsgr_offset_starts_the_spectrum_it_names(tmp_path, scan_number):
-    synthetic = write_mzml(tmp_path, container="indexed_gzip")
+def test_gsgr_offset_starts_the_spectrum_it_names(tmp_path, scan_number, single_line):
+    synthetic = write_mzml(tmp_path, container="indexed_gzip", single_line=single_line)
     content = synthetic.path.read_bytes()
     offset = _gsgr_index(content)[str(scan_number)]
 
@@ -88,16 +111,11 @@ def test_gsgr_offset_starts_the_spectrum_it_names(tmp_path, scan_number):
     assert block.rstrip().endswith(b"</spectrum>")
 
 
-def test_bytes_container_holds_valid_indexed_mzml_and_writes_no_file(
-    tmp_path, indexed_mzml_schema
-):
+def test_bytes_container_writes_no_file(tmp_path):
     synthetic = write_mzml(tmp_path, container="bytes")
-
-    document = etree.fromstring(synthetic.source().read())
 
     assert synthetic.path is None
     assert list(tmp_path.iterdir()) == []
-    assert indexed_mzml_schema.validate(document), indexed_mzml_schema.error_log
 
 
 def test_bytes_source_is_a_fresh_stream_each_time(tmp_path):
@@ -108,14 +126,12 @@ def test_bytes_source_is_a_fresh_stream_each_time(tmp_path):
     assert synthetic.source().read(5) == b"<?xml"
 
 
-def test_single_line_document_has_no_line_breaks(tmp_path, indexed_mzml_schema):
+def test_single_line_document_has_no_line_breaks(tmp_path):
     synthetic = write_mzml(tmp_path, container="bytes", single_line=True)
+
     content = synthetic.source().read()
 
-    document = etree.fromstring(content)
-
     assert b"\n" not in content and b"\r" not in content
-    assert indexed_mzml_schema.validate(document), indexed_mzml_schema.error_log
 
 
 @pytest.mark.parametrize("position", range(5))

@@ -161,6 +161,9 @@ def _indexed_mzml(spectra, single_line=False):
 GSGR_WIDTH = 8
 """Characters per GSGR identifier and per offset, as ``index_gzip`` writes."""
 
+GZIP_HEADER_LENGTH = 10
+"""Bytes in a gzip member header without optional fields (RFC 1952)."""
+
 
 def _indexed_gzip(document, spectrum_starts, spectra):
     """``document`` as an indexed gzip file in the GSGR format.
@@ -180,8 +183,8 @@ def _indexed_gzip(document, spectrum_starts, spectra):
     Standard gzip readers skip the comment, so the file also decompresses as
     an ordinary multi-member gzip file.
     """
-    spectrum_end = document.index(b"</spectrum>", spectrum_starts[-1])
-    spectrum_end = document.index(b"\n", spectrum_end) + 1
+    closing_tag = b"</spectrum>"
+    spectrum_end = document.index(closing_tag, spectrum_starts[-1]) + len(closing_tag)
     boundaries = [0, *spectrum_starts, spectrum_end, len(document)]
     identifiers = [
         "Head",
@@ -204,16 +207,17 @@ def _indexed_gzip(document, spectrum_starts, spectra):
         return str(value).rjust(GSGR_WIDTH, "\xac").encode("latin-1")
 
     # The comment's length doesn't depend on the offset values (fixed width),
-    # so the first member's header length is known before the offsets are.
+    # so the first member's header length is known before the offsets are:
+    # magic bytes and version (3), the two widths (2), the entries, b"\x00".
     comment_length = 3 + 2 + len(blocks) * 2 * GSGR_WIDTH + 1
-    position = 10 + comment_length
+    position = GZIP_HEADER_LENGTH + comment_length
     offsets = []
     bodies = []
     for block in blocks:
         offsets.append(position)
         body = member_body(block)
         bodies.append(body)
-        position += len(body) + 10
+        position += GZIP_HEADER_LENGTH + len(body)
     comment = (
         b"FU\x01"
         + bytes([GSGR_WIDTH, GSGR_WIDTH])
