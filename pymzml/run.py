@@ -183,11 +183,7 @@ class Reader(object):
                     return spectrum
             elif event == "END":
                 # reinit iter
-                self.info["file_object"].close()
-                self.info["file_object"] = self._open_file(
-                    self.path_or_file, build_index_from_scratch=False
-                )
-                self.iter = self._init_iter()
+                self._reinit_iter()
                 raise StopIteration
 
     def __getitem__(self, identifier):
@@ -232,6 +228,17 @@ class Reader(object):
     def file_class(self):
         """Return file object in use."""
         return type(self.info["file_object"].file_handler)
+
+    def _reinit_iter(self):
+        """Reset the file position to the start and reinitialize the XML iterator."""
+        if isinstance(self.path_or_file, BytesIO):
+            self.info["file_object"].file_handler.file_handler.seek(0)
+        else:
+            self.info["file_object"].close()
+            self.info["file_object"] = self._open_file(
+                self.path_or_file, build_index_from_scratch=False
+            )
+        self.iter = self._init_iter()
 
     def _open_file(self, path_or_file, build_index_from_scratch=False):
         """
@@ -525,11 +532,7 @@ class Reader(object):
             temp_skip_chromatogram = self.skip_chromatogram
             self.skip_chromatogram = False
 
-            self.info["file_object"].close()
-            self.info["file_object"] = self._open_file(
-                self.path_or_file, build_index_from_scratch=False
-            )
-            self.iter = self._init_iter()
+            self._reinit_iter()
 
             chrom_count = 0
             try:
