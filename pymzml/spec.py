@@ -42,6 +42,7 @@ with profile data (time, intensity) in an total ion chromatogram.
 #     SOFTWARE.
 
 import math
+import operator
 import re
 import sys
 import warnings
@@ -553,6 +554,40 @@ class Spectrum(MsData):
         self.set_peaks(None, "raw")
         return self
 
+    def _scale_intensities(self, operation, value):
+        """
+        Scale the intensities of the raw, centroided and reprofiled peaks.
+
+        Arguments:
+            operation (callable): operator.mul or operator.truediv
+            value (int, float): second operand of the operation
+
+        Returns:
+            self (spec.Spectrum): returns self after intensities were scaled
+        """
+        if self._peak_dict["reprofiled"] is not None:
+            reprofiled = self._peak_dict["reprofiled"]
+            for mz in reprofiled.keys():
+                reprofiled[mz] = operation(reprofiled[mz], value)
+        # peaks of a spectrum read from a file may not be decoded yet,
+        # mz and i hold the values that were set on them
+        if (
+            self._peak_dict["raw"] is None
+            and self.element is not None
+            and len(self.element)
+        ):
+            self.set_peaks(np.column_stack((self.mz, self.i)), "raw")
+        for peak_type in ("raw", "centroided"):
+            if self._peak_dict[peak_type] is None:
+                continue
+            peaks = self.peaks(peak_type)
+            if len(peaks) != 0:
+                self.set_peaks(
+                    np.column_stack((peaks[:, 0], operation(peaks[:, 1], value))),
+                    peak_type,
+                )
+        return self
+
     def __mul__(self, value):
         """
         Multiplies each intensity with a float, i.e. scales the spectrum.
@@ -565,30 +600,7 @@ class Spectrum(MsData):
                 by value
         """
         assert isinstance(value, (int, float))
-        if self._peak_dict["raw"] is not None:
-            self.set_peaks(
-                np.column_stack(
-                    (
-                        self.peaks("raw")[:, 0],
-                        self.peaks("raw")[:, 1] * value,
-                    )
-                ),
-                "raw",
-            )
-        if self._peak_dict["centroided"] is not None:
-            self.set_peaks(
-                np.column_stack(
-                    (
-                        self.centroided_peaks[:, 0],
-                        self.centroided_peaks[:, 1] * value,
-                    )
-                ),
-                "centroided",
-            )
-        if self._peak_dict["reprofiled"] is not None:
-            for mz in self._peak_dict["reprofiled"].keys():
-                self._peak_dict["reprofiled"][mz] *= float(value)
-        return self
+        return self._scale_intensities(operator.mul, value)
 
     def __truediv__(self, value):
         """
@@ -601,26 +613,7 @@ class Spectrum(MsData):
             self (spec.Spectrum): returns self after intensities were scaled
                 by value.
         """
-        if self._peak_dict["reprofiled"] is not None:
-            for mz, i in self.peaks("reprofiled"):
-                self._peak_dict["reprofiled"][mz] /= float(value)
-        if self._peak_dict["raw"] is not None:
-            if len(self._peak_dict["raw"]) != 0:
-                self.set_peaks(
-                    np.column_stack(
-                        (
-                            self.peaks("raw")[:, 0],
-                            self.peaks("raw")[:, 1] / float(value),
-                        )
-                    ),
-                    "raw",
-                )
-        if self._peak_dict["centroided"] is not None:
-            peaks = self._peak_dict["centroided"]
-            scaled_peaks = peaks[:, 1] / value
-            peaks[:, 1] = scaled_peaks
-            self._peak_dict["centroided"] = peaks
-        return self
+        return self._scale_intensities(operator.truediv, float(value))
 
     def __div__(self, value):
         """
@@ -1184,6 +1177,9 @@ class Spectrum(MsData):
         # reset after changing peaks
         self._transformed_mass_with_error = None
         self._transformed_mz_with_error = None
+        self._centroided_peaks_sorted_by_i = None
+        self._transformed_peaks = None
+        self._t_mz_set = None
         if peak_type == "raw":
             # if not isinstance(peaks, np.ndarray):
             #     peaks = np.array(peaks)
