@@ -68,3 +68,20 @@ gzip (GSGR index) and in-memory bytes (with line breaks, and single-line).
 | `test_build_index` | `test_integer_key_is_the_scan_number[indexed_gzip-…]`, which reads through the GSGR index (the legacy test only checks that `offset_dict` is not `None`) |
 | `test_getitem_5` | `test_integer_key_is_the_scan_number[indexed_gzip-…]` |
 | `test_getitem_tic` | nothing yet: chromatogram access (#448) |
+
+## OpenMS expected values (#452)
+
+New tests: `tests/unit/openms_expected_test.py`, which compare arrays and
+metadata of `example.mzML`, `mini.chrom.mzML` and `mini_numpress.chrom.mzML`
+(each plain, gzip and indexed gzip) with OpenMS.
+
+### `chromatogram_properties_test.py`: partly covered
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_chromatogram_type` | `test_chromatogram_type` |
+| `test_precursor_mz` | `test_chromatogram_precursor_and_product` |
+| `test_product_mz` | `test_chromatogram_precursor_and_product` |
+| `test_all_chromatograms` | `test_chromatogram_type`, `test_chromatogram_precursor_and_product`, `test_chromatogram_time_array`, `test_chromatogram_intensity_array` |
+| `test_polarity` | nothing yet: OpenMS reports no chromatogram polarity, and none of the files has one |
+| `test_get_chromatogram_properties` | nothing yet |
