@@ -76,9 +76,12 @@ suites run side by side:
   ``__init__.py`` so its module names can't clash with legacy modules.
 
   * ``tests/generator/`` writes synthetic mzML files with known contents into a
-    temporary directory (``write_mzml(tmp_path)``) and checks its own output
-    against the mzML 1.1 schema (``lxml``, a test-only dependency). Prefer a
-    generated file to a new file in ``tests/data``.
+    temporary directory (``write_mzml(tmp_path, container=...)``, for the
+    containers plain, gzip, indexed gzip and in-memory bytes) and checks its
+    own output against the mzML 1.1 schema (``lxml``, a test-only dependency).
+    Open the result with ``Reader(synthetic.source())``, which is the path or,
+    for bytes, a new ``io.BytesIO``. Prefer a generated file to a new file in
+    ``tests/data``.
   * ``tests/journeys/`` reads those files through the public API (``Reader``,
     ``Spectrum``, ``Chromatogram``). Every access asserts that the returned
     spectrum has the native ID that was asked for. Each journey test carries
@@ -101,6 +104,10 @@ Markers are registered and described in ``tests/conftest.py`` (``pytest
   representative variant on PRs. Access journeys always run on the full grid.
 * ``corpus``: runs against the reference corpus of real-world files (nightly runs).
 * ``bench``: speed benchmark (release and manual runs only).
+* ``known_failures({variant: "#issue"})``: a journey fails on these file
+  variants because of a known bug. The journeys turn each entry into
+  ``xfail(strict=True, reason="#issue")``, so a fix makes the run fail until
+  the entry is removed. Every entry needs a GitHub issue.
 
 Select or exclude them with ``-m``, e.g. ``pytest -m "not corpus and not bench"``.
 

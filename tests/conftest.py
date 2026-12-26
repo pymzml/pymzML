@@ -16,6 +16,11 @@ MARKERS = {
     ),
     "corpus": "runs against the reference corpus of real-world files (nightly runs)",
     "bench": "speed benchmark (release and manual runs only)",
+    "known_failures(by_variant)": (
+        "journey fails on these file variants because of a known bug: maps "
+        "variant id to issue (e.g. {'gzip': '#486'}); the journeys' synthetic "
+        "fixture turns each into xfail(strict=True) with that reason"
+    ),
 }
 
 

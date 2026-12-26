@@ -48,3 +48,23 @@ mzML index and Thermo native IDs.
 | Legacy test | Covered by |
 | --- | --- |
 | `test_iteration_after_getitem_yields_all_spectra` | `test_iteration_after_access_by_scan_number_yields_every_spectrum` (same integer key lookup through the mzML index), also `test_iteration_after_access_by_native_id_yields_every_spectrum` and `test_random_access_during_iteration_does_not_disturb_it` |
+
+## Access journeys over all containers (#444)
+
+The journeys in `tests/journeys/access_test.py` also run over gzip, indexed
+gzip (GSGR index) and in-memory bytes (with line breaks, and single-line).
+
+### `file_io_standard_gzip_test.py`: keep until #448
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_getitem_5` | `test_integer_key_is_the_scan_number[gzip-…]` |
+| `test_getitem_tic` | nothing yet: chromatogram access (#448) |
+
+### `file_io_indexed_gzip_test.py`: keep until #448
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_build_index` | `test_integer_key_is_the_scan_number[indexed_gzip-…]`, which reads through the GSGR index (the legacy test only checks that `offset_dict` is not `None`) |
+| `test_getitem_5` | `test_integer_key_is_the_scan_number[indexed_gzip-…]` |
+| `test_getitem_tic` | nothing yet: chromatogram access (#448) |
