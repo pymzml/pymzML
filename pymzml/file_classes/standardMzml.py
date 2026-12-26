@@ -157,7 +157,7 @@ class StandardMzml(object):
         jump_history = {"forwards": 0, "backwards": 0}
         # This will be used if no spec was found at all during a jump
         # self._average_bytes_per_spec *= 10
-        with open(self.path, "rb") as seeker:
+        with self.get_binary_file_handler() as seeker:
             if target_index not in self.offset_dict.keys():
                 for jump in range(40):
                     scan = None
@@ -632,7 +632,7 @@ class StandardMzml(object):
         first_scan = None
         last_scan = None
         seek_list = []
-        with open(self.path, "rb") as seeker:
+        with self.get_binary_file_handler() as seeker:
             buffer = b""
             for x in range(100):
                 try:
