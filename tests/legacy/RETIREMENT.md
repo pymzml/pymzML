@@ -48,3 +48,20 @@ mzML index and Thermo native IDs.
 | Legacy test | Covered by |
 | --- | --- |
 | `test_iteration_after_getitem_yields_all_spectra` | `test_iteration_after_access_by_scan_number_yields_every_spectrum` (same integer key lookup through the mzML index), also `test_iteration_after_access_by_native_id_yields_every_spectrum` and `test_random_access_during_iteration_does_not_disturb_it` |
+
+## OpenMS expected values (#452)
+
+New tests: `tests/unit/openms_expected_test.py`, which compare arrays and
+metadata of `example.mzML`, `mini.chrom.mzML` and `mini_numpress.chrom.mzML`
+(each plain, gzip and indexed gzip) with OpenMS.
+
+### `chromatogram_properties_test.py`: partly covered
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_chromatogram_type` | `test_chromatogram_type` |
+| `test_precursor_mz` | `test_chromatogram_precursor_and_product` |
+| `test_product_mz` | `test_chromatogram_precursor_and_product` |
+| `test_all_chromatograms` | `test_chromatogram_type`, `test_chromatogram_precursor_and_product`, `test_chromatogram_time_array`, `test_chromatogram_intensity_array` |
+| `test_polarity` | nothing yet: OpenMS reports no chromatogram polarity, and none of the files has one |
+| `test_get_chromatogram_properties` | nothing yet |

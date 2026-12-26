@@ -84,8 +84,15 @@ suites run side by side:
     spectrum has the native ID that was asked for. Each journey test carries
     exactly one of the markers ``contract`` or ``characterisation``; a test
     with neither or both stops the run.
-  * ``tests/unit/`` checks the few lower seams the public API can't reach
-    (MS-Numpress reference vectors).
+  * ``tests/unit/`` checks decoding and metadata against independent sources
+    of truth: the MS-Numpress reference vectors, and what OpenMS reads from the
+    files in ``tests/data``.
+  * ``tests/expected/`` holds OpenMS's reading of those files, written by
+    ``scripts/generate_expected.py`` and committed, so OpenMS never runs in CI.
+    Never edit these files by hand; regenerate them (see the README there).
+    Where OpenMS and pymzML disagree, a maintainer decides which is right and
+    records the decision in ``tests/unit/openms_expected_test.py``, never in the
+    generated files.
 
 Run the whole suite from any directory with ``pytest`` (or ``pytest path/to/pymzML``).
 
@@ -97,7 +104,7 @@ Markers are registered and described in ``tests/conftest.py`` (``pytest
 
 * ``contract``: behaviour pymzML commits to keep, also in v3.
 * ``characterisation``: records what pymzML does today; v3 may change it on purpose.
-* ``full_matrix``: the full file-variant grid for journeys that run on one
+* ``full_matrix``: the full file-variant grid for tests that run on one
   representative variant on PRs. Access journeys always run on the full grid.
 * ``corpus``: runs against the reference corpus of real-world files (nightly runs).
 * ``bench``: speed benchmark (release and manual runs only).
@@ -111,6 +118,10 @@ Tests must run with and without the optional dependencies (``pynumpress``,
 ``plotly``, ``ms_deisotope``). A test module that needs one imports it with
 ``pytest.importorskip("<name>")`` at module level, never with a plain top-level
 import, so a missing dependency skips that module instead of aborting the run.
+The one exception is a module whose cases are parametrised over files and only
+some files need the dependency (``tests/unit/openms_expected_test.py``): it
+marks those cases with ``pytest.mark.skipif`` on
+``importlib.util.find_spec("<name>") is None`` and skips nothing else.
 CI runs the suite twice: with all optional dependencies (``tox -e py``) and with
 none (``tox -e minimal``).
 
@@ -135,9 +146,9 @@ A test that cannot fail must never be merged. Reviewers check every new test for
 * Only the public API (``Reader``, ``Spectrum``, ``Chromatogram``), no private
   methods or attributes. The agreed exceptions: MS-Numpress codec tests against
   the reference vectors, the check of the bundled OBO files, and the test
-  suite's own synthetic file generator. Journeys read the full native ID from
-  ``spectrum.element.get("id")``, because ``Spectrum`` has no accessor for it
-  (``Spectrum.ID`` is only the scan number).
+  suite's own synthetic file generator. Tests read the full native ID from
+  ``element.get("id")`` of a ``Spectrum`` or ``Chromatogram``, because neither
+  has an accessor for it (``Spectrum.ID`` is only the scan number).
 * Writes only to temporary directories (``tmp_path``), never into the source tree.
 * No timing assertions; speed belongs in ``bench`` tests.
 * The author has seen the test fail before it passed, and the pull request says

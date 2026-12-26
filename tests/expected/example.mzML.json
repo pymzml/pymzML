@@ -1,0 +1,218 @@
+{
+ "chromatograms": [
+  {
+   "chromatogram_type": "total ion current chromatogram",
+   "index": 0,
+   "native_id": "TIC",
+   "precursor_mz": 0.0,
+   "product_mz": 0.0
+  }
+ ],
+ "provenance": {
+  "generator": "scripts/generate_expected.py",
+  "input": "example.mzML",
+  "openms_version": "3.6.0",
+  "pyopenms_version": "3.6.0",
+  "sha256": "8ad9c6517e85397149f84f42bd458029b6523c96cc83de4987c53f2c67d2425d"
+ },
+ "spectra": [
+  {
+   "index": 0,
+   "meta_values": {
+    "base peak intensity": 12183176.0,
+    "base peak m/z": 74.09703683,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 823.391845703125,
+    "lowest observed m/z": 70.065780639648,
+    "preset scan configuration": "1",
+    "total ion current": 92661640.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=1",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 0.087953988,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 1,
+   "meta_values": {
+    "base peak intensity": 17442462.0,
+    "base peak m/z": 74.09702593,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 883.977966308594,
+    "lowest observed m/z": 70.048736572266,
+    "preset scan configuration": "1",
+    "total ion current": 106959750.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=2",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 0.355465986,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 2,
+   "meta_values": {
+    "base peak intensity": 15067556.0,
+    "base peak m/z": 74.09703118,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 898.748962402344,
+    "lowest observed m/z": 70.065727233887,
+    "preset scan configuration": "1",
+    "total ion current": 107411410.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=3",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 0.6228549600000001,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 3,
+   "meta_values": {
+    "base peak intensity": 15696419.0,
+    "base peak m/z": 74.09702691,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 887.708679199219,
+    "lowest observed m/z": 70.065757751465,
+    "preset scan configuration": "1",
+    "total ion current": 109282700.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=4",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 0.8903679600000001,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 4,
+   "meta_values": {
+    "base peak intensity": 15768485.0,
+    "base peak m/z": 74.09703072,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 846.521240234375,
+    "lowest observed m/z": 70.065620422363,
+    "preset scan configuration": "1",
+    "total ion current": 109227660.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=5",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 1.15787796,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 5,
+   "meta_values": {
+    "base peak intensity": 13517067.0,
+    "base peak m/z": 74.09702765,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 876.611022949219,
+    "lowest observed m/z": 70.048706054688,
+    "preset scan configuration": "1",
+    "total ion current": 96721256.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=6",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 1.42539396,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 6,
+   "meta_values": {
+    "base peak intensity": 13947114.0,
+    "base peak m/z": 74.09703489,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 883.414489746094,
+    "lowest observed m/z": 70.048690795898,
+    "preset scan configuration": "1",
+    "total ion current": 102694180.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=7",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 1.69278696,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 7,
+   "meta_values": {
+    "base peak intensity": 12689743.0,
+    "base peak m/z": 74.09702408,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 888.178283691406,
+    "lowest observed m/z": 70.065742492676,
+    "preset scan configuration": "1",
+    "total ion current": 93238328.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=8",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 1.960308,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 8,
+   "meta_values": {
+    "base peak intensity": 13151048.0,
+    "base peak m/z": 74.09701076,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 876.14404296875,
+    "lowest observed m/z": 70.048690795898,
+    "preset scan configuration": "1",
+    "total ion current": 97598432.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=9",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 2.227821,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 9,
+   "meta_values": {
+    "base peak intensity": 13886275.0,
+    "base peak m/z": 74.09702154,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 892.497497558594,
+    "lowest observed m/z": 70.048713684082,
+    "preset scan configuration": "1",
+    "total ion current": 110093600.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=10",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 2.49534096,
+   "spectrum_type": "centroid"
+  },
+  {
+   "index": 10,
+   "meta_values": {
+    "base peak intensity": 12419386.0,
+    "base peak m/z": 74.0970336,
+    "filter string": "FTMS + p ESI Full ms [70.00-900.00]",
+    "highest observed m/z": 898.746520996094,
+    "lowest observed m/z": 70.065757751465,
+    "preset scan configuration": "1",
+    "total ion current": 100052640.0
+   },
+   "ms_level": 1,
+   "native_id": "controllerType=0 controllerNumber=1 scan=11",
+   "polarity": "positive",
+   "precursors": [],
+   "retention_time_seconds": 2.7627309600000003,
+   "spectrum_type": "centroid"
+  }
+ ]
+}

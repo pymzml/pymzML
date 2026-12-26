@@ -3,14 +3,15 @@
 The suite is organised in layers (see CONTRIBUTING.rst, "Test suite layout").
 This file registers the markers every layer uses and is the source of their
 descriptions. Optional dependencies are handled per test module with
-``pytest.importorskip``, never with top-level imports.
+``pytest.importorskip``, never with top-level imports (for the one exception see
+CONTRIBUTING.rst, "Optional dependencies").
 """
 
 MARKERS = {
     "contract": "behaviour pymzML commits to keep, also in v3",
     "characterisation": "records what pymzML does today; v3 may change it on purpose",
     "full_matrix": (
-        "full file-variant grid for journeys that run on one representative "
+        "full file-variant grid for tests that run on one representative "
         "variant on PRs (nightly and release runs); access journeys always run "
         "on the full grid and don't use this marker"
     ),

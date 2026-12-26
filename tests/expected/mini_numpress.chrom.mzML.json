@@ -1,0 +1,19 @@
+{
+ "chromatograms": [
+  {
+   "chromatogram_type": "selected reaction monitoring chromatogram",
+   "index": 0,
+   "native_id": "some_test_id",
+   "precursor_mz": 739.361,
+   "product_mz": 456.28
+  }
+ ],
+ "provenance": {
+  "generator": "scripts/generate_expected.py",
+  "input": "mini_numpress.chrom.mzML",
+  "openms_version": "3.6.0",
+  "pyopenms_version": "3.6.0",
+  "sha256": "88f98880d80c6efa0e9ddcf50eaf0c64ebc4fded5a4428f0212e68795f370594"
+ },
+ "spectra": []
+}
