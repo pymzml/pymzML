@@ -93,9 +93,10 @@ mzML index (opened with `build_index_from_scratch=True`) and with a malformed
 one, in every container. `tests/journeys/spectrum_count_test.py` records that
 `get_spectrum_count()` returns the header count.
 
-`tests/data/example.mzML` and its `.gz` and `.idx.gz` copies now declare 11
-spectra (was 2918), the number they hold; `test_get_spec_count` was updated to
-match.
+`tests/data/example.mzML` and its copies (`.gz`, `.idx.gz` and `bla.idx.gz`)
+now declare 11 spectra (was 2918), the number they hold; `test_get_spec_count`
+was updated to match, and the OpenMS expected values were regenerated (only
+their checksum changed).
 
 ### `main_reader_test.py`: keep (other tests not mapped yet)
 

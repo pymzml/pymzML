@@ -13,7 +13,7 @@
   "input": "example.mzML",
   "openms_version": "3.6.0",
   "pyopenms_version": "3.6.0",
-  "sha256": "8ad9c6517e85397149f84f42bd458029b6523c96cc83de4987c53f2c67d2425d"
+  "sha256": "91a3d79e4ff1cecdfca4402d78174d80050ce47cca6b40f0f2a7211ed0ad8834"
  },
  "spectra": [
   {
