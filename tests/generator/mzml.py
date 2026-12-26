@@ -4,17 +4,26 @@
 to its path, the spectra it contains, so a test can compare what pymzML reads
 with what was written.
 
-So far one variant exists: a plain (uncompressed) file with an mzML index,
-Thermo native IDs from one controller and LF line endings. The other axes of
-the variant grid in issue #441 (containers, index states, native ID formats,
-line endings) are added as tests need them.
+Every container is written (issue #444): plain, gzip, indexed gzip (GSGR
+index) and in-memory bytes, each optionally as a single-line document. Every
+file has an mzML index, Thermo native IDs from one controller and LF line
+endings. The other axes of the variant grid in issue #441 (index states,
+native ID formats, line endings) are added as tests need them.
 """
 
 import base64
+import gzip
 import hashlib
+import io
+import itertools
+import re
 import struct
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
+
+CONTAINERS = ("plain", "gzip", "indexed_gzip", "bytes")
+"""Every container :func:`write_mzml` writes."""
 
 MS_CV_VERSION = "4.1.33"
 """PSI-MS version declared in the cvList; one of the OBO files pymzML bundles."""
@@ -32,10 +41,25 @@ class SyntheticSpectrum:
 
 @dataclass(frozen=True)
 class SyntheticFile:
-    """A generated file and the spectra in it, in file order."""
+    """A generated file and the spectra in it, in file order.
 
-    path: Path
+    ``path`` is ``None`` for the ``"bytes"`` container, which is never written
+    to disk; ``content`` is the file's bytes as written, for every container.
+    """
+
+    path: Path | None
+    content: bytes
     spectra: tuple[SyntheticSpectrum, ...]
+
+    def source(self):
+        """What to open with ``pymzml.run.Reader``.
+
+        The path for a file on disk, a new ``io.BytesIO`` (positioned at the
+        start) for in-memory bytes.
+        """
+        if self.path is None:
+            return io.BytesIO(self.content)
+        return self.path
 
 
 def _spectra():
@@ -58,31 +82,61 @@ def _spectra():
     return tuple(spectra)
 
 
-def write_mzml(directory):
-    """Write an indexed, plain mzML file into ``directory``.
+def write_mzml(directory, container="plain", single_line=False):
+    """Write an indexed mzML file into ``directory``.
 
     Arguments:
         directory (Path): folder to write into, normally pytest's ``tmp_path``.
+        container (str): one of :data:`CONTAINERS`. ``"plain"`` writes
+            ``synthetic.mzML``, ``"gzip"`` writes it gzip-compressed as
+            ``synthetic.mzML.gz``, ``"indexed_gzip"`` writes it as
+            ``synthetic.mzML.gz`` with a GSGR index (see :func:`_indexed_gzip`)
+            and ``"bytes"`` writes nothing: use :meth:`SyntheticFile.source`.
+        single_line (bool): write the mzML document without line breaks.
 
     Returns:
-        SyntheticFile: the path written and the spectra in it.
+        SyntheticFile: the path written, the file's bytes and the spectra.
     """
     spectra = _spectra()
-    path = Path(directory) / "synthetic.mzML"
-    path.write_bytes(_indexed_mzml(spectra))
-    return SyntheticFile(path=path, spectra=spectra)
+    document, spectrum_starts = _indexed_mzml(spectra, single_line=single_line)
+    if container == "plain":
+        name, content = "synthetic.mzML", document
+    elif container == "gzip":
+        name, content = "synthetic.mzML.gz", gzip.compress(document, mtime=0)
+    elif container == "indexed_gzip":
+        name = "synthetic.mzML.gz"
+        content = _indexed_gzip(document, spectrum_starts, spectra)
+    elif container == "bytes":
+        return SyntheticFile(path=None, content=document, spectra=spectra)
+    else:
+        raise ValueError(f"unknown container: {container!r}")
+    path = Path(directory) / name
+    path.write_bytes(content)
+    return SyntheticFile(path=path, content=content, spectra=spectra)
 
 
-def _indexed_mzml(spectra):
-    document = (_HEADER.format(count=len(spectra), ms_cv_version=MS_CV_VERSION)).encode(
-        "utf-8"
-    )
+def _indexed_mzml(spectra, single_line=False):
+    """The indexed mzML document, and the byte offset of each spectrum in it.
+
+    With ``single_line``, every line break and the indentation after it are
+    left out, so the whole document is one line (as some converters write it,
+    issue #370). Offsets and checksum are computed on the bytes as written.
+    """
+
+    def layout(text):
+        return re.sub(r"\n *", "", text) if single_line else text
+
+    indent = "" if single_line else "      "
+
+    document = layout(
+        _HEADER.format(count=len(spectra), ms_cv_version=MS_CV_VERSION)
+    ).encode("utf-8")
     offsets = []
     for position, spectrum in enumerate(spectra):
-        document += b"      "
+        document += indent.encode("utf-8")
         offsets.append((spectrum.native_id, len(document)))
-        document += _spectrum_xml(position, spectrum).encode("utf-8")
-    document += _FOOTER.encode("utf-8") + b"  "
+        document += layout(_spectrum_xml(position, spectrum)).encode("utf-8")
+    document += layout(_FOOTER + "  ").encode("utf-8")
 
     index_list_offset = len(document)
     index = [
@@ -97,11 +151,83 @@ def _indexed_mzml(spectra):
         f"  <indexListOffset>{index_list_offset}</indexListOffset>\n",
         "  <fileChecksum>",
     ]
-    document += "".join(index).encode("utf-8")
+    document += layout("".join(index)).encode("utf-8")
     # SHA-1 from the start of the file to the end of the fileChecksum open tag.
     checksum = hashlib.sha1(document).hexdigest()
-    document += f"{checksum}</fileChecksum>\n</indexedmzML>\n".encode("utf-8")
-    return document
+    document += layout(f"{checksum}</fileChecksum>\n</indexedmzML>\n").encode("utf-8")
+    return document, [offset for _, offset in offsets]
+
+
+GSGR_WIDTH = 8
+"""Characters per GSGR identifier and per offset, as ``index_gzip`` writes."""
+
+GZIP_HEADER_LENGTH = 10
+"""Bytes in a gzip member header without optional fields (RFC 1952)."""
+
+
+def _indexed_gzip(document, spectrum_starts, spectra):
+    """``document`` as an indexed gzip file in the GSGR format.
+
+    Laid out as ``pymzml.utils.utils.index_gzip`` lays out a converted mzML
+    file, but written here from the format description in
+    ``pymzml/utils/GSGW.py`` so the generator doesn't depend on pymzML:
+
+    - one gzip member per block: ``Head`` (everything before the first
+      spectrum), one per spectrum, keyed by its scan number, and ``junk``
+      (everything after the last spectrum);
+    - the first member's header carries the index in its comment field
+      (FCOMMENT set): ``FU\x01``, the identifier and offset widths, then
+      each identifier and the file offset of its block's deflate data,
+      right-aligned and padded with ``\xac``, ended by ``\x00``.
+
+    Standard gzip readers skip the comment, so the file also decompresses as
+    an ordinary multi-member gzip file.
+    """
+    closing_tag = b"</spectrum>"
+    spectrum_end = document.index(closing_tag, spectrum_starts[-1]) + len(closing_tag)
+    boundaries = [0, *spectrum_starts, spectrum_end, len(document)]
+    identifiers = [
+        "Head",
+        *(spectrum.native_id.rsplit("=", 1)[1] for spectrum in spectra),
+        "junk",
+    ]
+    blocks = [document[start:end] for start, end in itertools.pairwise(boundaries)]
+
+    def header(comment=b""):
+        flags = 0x10 if comment else 0x00
+        # ID1 ID2 CM FLG MTIME(0) XFL OS(unknown)
+        return b"\x1f\x8b\x08" + bytes([flags]) + b"\x00" * 4 + b"\x00\xff" + comment
+
+    def member_body(block):
+        compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+        deflated = compressor.compress(block) + compressor.flush()
+        return deflated + struct.pack("<LL", zlib.crc32(block), len(block))
+
+    def pad(value):
+        return str(value).rjust(GSGR_WIDTH, "\xac").encode("latin-1")
+
+    # The comment's length doesn't depend on the offset values (fixed width),
+    # so the first member's header length is known before the offsets are:
+    # magic bytes and version (3), the two widths (2), the entries, b"\x00".
+    comment_length = 3 + 2 + len(blocks) * 2 * GSGR_WIDTH + 1
+    position = GZIP_HEADER_LENGTH + comment_length
+    offsets = []
+    bodies = []
+    for block in blocks:
+        offsets.append(position)
+        body = member_body(block)
+        bodies.append(body)
+        position += GZIP_HEADER_LENGTH + len(body)
+    comment = (
+        b"FU\x01"
+        + bytes([GSGR_WIDTH, GSGR_WIDTH])
+        + b"".join(pad(i) + pad(o) for i, o in zip(identifiers, offsets))
+        + b"\x00"
+    )
+    assert len(comment) == comment_length
+    members = [header(comment) + bodies[0]]
+    members += [header() + body for body in bodies[1:]]
+    return b"".join(members)
 
 
 def _encode_64bit_floats(values):
