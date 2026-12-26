@@ -157,7 +157,7 @@ class StandardMzml(object):
         jump_history = {"forwards": 0, "backwards": 0}
         # This will be used if no spec was found at all during a jump
         # self._average_bytes_per_spec *= 10
-        with open(self.path, "rb") as seeker:
+        with self.get_binary_file_handler() as seeker:
             if target_index not in self.offset_dict.keys():
                 for jump in range(40):
                     scan = None
@@ -632,7 +632,7 @@ class StandardMzml(object):
         first_scan = None
         last_scan = None
         seek_list = []
-        with open(self.path, "rb") as seeker:
+        with self.get_binary_file_handler() as seeker:
             buffer = b""
             for x in range(100):
                 try:
@@ -640,6 +640,8 @@ class StandardMzml(object):
                 except OSError:
                     break
                 chunk = seeker.read(chunk_size)
+                if not chunk:
+                    break
                 buffer += chunk
                 match = regex_patterns.SPECTRUM_OPEN_PATTERN_SIMPLE.search(buffer)
                 if match is not None:
@@ -654,7 +656,7 @@ class StandardMzml(object):
                     seek_list.append(
                         (
                             first_scan,
-                            seeker.tell() - chunk_size + match.start(),
+                            seeker.tell() - len(buffer) + match.start(),
                         )
                     )
                     break
@@ -663,8 +665,11 @@ class StandardMzml(object):
             for x in range(1, 100):
                 try:
                     seeker.seek(-x * chunk_size, os.SEEK_END)
-                except OSError:
-                    break
+                except (OSError, ValueError):
+                    if x == 1:
+                        seeker.seek(0)
+                    else:
+                        break
                 chunk = seeker.read(chunk_size)
                 buffer = chunk + buffer
                 # match = list(self.regex['spec_title_pattern'].finditer(buffer))
@@ -680,7 +685,7 @@ class StandardMzml(object):
                     seek_list.append(
                         (
                             last_scan,
-                            seeker.tell() - chunk_size + matches[-1].start(),
+                            seeker.tell() - len(chunk) + matches[-1].start(),
                         )
                     )
                     break
