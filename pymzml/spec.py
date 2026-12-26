@@ -529,6 +529,8 @@ class Spectrum(MsData):
             other_spec.set_peaks(other_spec._reprofile_Peaks(), "reprofiled")
         for mz, i in other_spec.peaks("reprofiled"):
             self._peak_dict["reprofiled"][mz] += i
+        self._peak_dict["centroided"] = None
+        self._reset_peak_caches()
         return self
 
     def __sub__(self, other_spec):
@@ -1360,6 +1362,16 @@ class Spectrum(MsData):
         self.set_peaks(peaks, peak_type)
         return peaks
 
+    def _reset_peak_caches(self):
+        """
+        Discard the values that are derived from the centroided peaks.
+        """
+        self._centroided_peaks_sorted_by_i = None
+        self._t_mz_set = None
+        self._transformed_mass_with_error = None
+        self._transformed_mz_with_error = None
+        self._transformed_peaks = None
+
     def remove_noise(
         self, mode="median", noise_level=None, signal_to_noise_threshold=1.0
     ):
@@ -1392,7 +1404,10 @@ class Spectrum(MsData):
             self._peak_dict["raw"] = self.peaks("raw")[
                 self.peaks("raw")[:, 1] / noise_level >= signal_to_noise_threshold
             ]
+            self._mz = self._peak_dict["raw"][:, 0]
+            self._i = self._peak_dict["raw"][:, 1]
         self._peak_dict["reprofiled"] = None
+        self._reset_peak_caches()
         return self
 
     def estimated_noise_level(self, mode="median"):
