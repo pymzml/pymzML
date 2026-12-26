@@ -26,7 +26,7 @@ spectrum's ``element``, the XML element a ``Spectrum`` is constructed from.
 import pytest
 
 import pymzml
-from generator.mzml import write_mzml
+from generator.mzml import MZML_INDEX_STATES, write_mzml
 
 # The native IDs of the generated file in file order, written out instead of
 # taken from the generator so that the tests don't share its assumptions.
@@ -62,7 +62,7 @@ VARIANTS = {
         single_line,
         mzml_index,
     )
-    for mzml_index in ("present", "absent", "malformed")
+    for mzml_index in MZML_INDEX_STATES
     for container_id, (container, single_line) in CONTAINER_VARIANTS.items()
 }
 

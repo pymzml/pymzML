@@ -124,7 +124,7 @@ def write_mzml(
             and ``"bytes"`` writes nothing: use :meth:`SyntheticFile.source`.
         single_line (bool): write the mzML document without line breaks.
         mzml_index (str): one of :data:`MZML_INDEX_STATES`.
-        spectrum_list_count (int): the spectrum count declared in the header
+        spectrum_list_count (int or None): the spectrum count declared in the header
             (``<spectrumList count>``). Defaults to the number of spectra
             written; pass another number for a deliberately inconsistent file.
 
@@ -136,7 +136,7 @@ def write_mzml(
     spectra = _spectra()
     if spectrum_list_count is None:
         spectrum_list_count = len(spectra)
-    document, spectrum_starts = _mzml(
+    document, spectrum_starts = _mzml_document(
         spectra,
         spectrum_list_count,
         single_line=single_line,
@@ -162,7 +162,9 @@ def write_mzml(
     )
 
 
-def _mzml(spectra, spectrum_list_count, single_line=False, mzml_index="present"):
+def _mzml_document(
+    spectra, spectrum_list_count, single_line=False, mzml_index="present"
+):
     """The mzML document, and the byte offset of each spectrum in it.
 
     With ``single_line``, every line break and the indentation after it are

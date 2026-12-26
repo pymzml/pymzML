@@ -82,7 +82,7 @@ suites run side by side:
     mzML index present, absent or malformed) and checks its own output against
     the mzML 1.1 schema (``lxml``, a test-only dependency). Deliberately broken
     files (a malformed mzML index) are labelled ``synthetic.schema_valid ==
-    False`` and left out of schema validation. ``spectrum_list_count=`` writes
+    False``; the schema tests don't validate them. ``spectrum_list_count=`` writes
     a header count that differs from the spectra in the file. Open the result
     with ``Reader(synthetic.source())``, which is the path or, for bytes, a new
     ``io.BytesIO``. Prefer a generated file to a new file in ``tests/data``.

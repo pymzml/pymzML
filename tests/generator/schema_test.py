@@ -91,3 +91,52 @@ def test_inconsistent_header_count_is_written_as_given(tmp_path, indexed_mzml_sc
     assert spectrum_list.get("count") == "7"
     assert len(spectrum_list.findall("mzml:spectrum", MZML_NS)) == 5
     assert indexed_mzml_schema.validate(document), indexed_mzml_schema.error_log
+
+
+@pytest.mark.parametrize("single_line", [False, True], ids=["lines", "single_line"])
+def test_file_without_index_holds_every_spectrum(tmp_path, single_line):
+    synthetic = write_mzml(tmp_path, single_line=single_line, mzml_index="absent")
+
+    document = etree.fromstring(synthetic.content)
+
+    native_ids = [
+        spectrum.get("id")
+        for spectrum in document.iterfind(".//mzml:spectrum", MZML_NS)
+    ]
+    assert native_ids == [
+        f"controllerType=0 controllerNumber=1 scan={scan}" for scan in range(1, 6)
+    ]
+
+
+@pytest.mark.parametrize("single_line", [False, True], ids=["lines", "single_line"])
+def test_malformed_index_points_every_entry_at_the_first_spectrum(
+    tmp_path, single_line
+):
+    """Every offset is the first spectrum's, as some converters write it."""
+    synthetic = write_mzml(tmp_path, single_line=single_line, mzml_index="malformed")
+    content = synthetic.content
+
+    offsets = _spectrum_offsets(content)
+
+    assert list(offsets) == [s.native_id for s in synthetic.spectra]
+    first = synthetic.spectra[0].native_id
+    for offset in offsets.values():
+        assert content[offset:].startswith(f'<spectrum index="0" id="{first}"'.encode())
+
+
+@pytest.mark.parametrize(
+    ("mzml_index", "schema_valid"),
+    [("present", True), ("absent", True), ("malformed", False)],
+)
+def test_only_a_malformed_index_is_labelled_as_broken(
+    tmp_path, mzml_index, schema_valid
+):
+    synthetic = write_mzml(tmp_path, mzml_index=mzml_index)
+
+    assert synthetic.mzml_index == mzml_index
+    assert synthetic.schema_valid is schema_valid
+
+
+def test_unknown_index_state_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="mzML index state"):
+        write_mzml(tmp_path, mzml_index="missing")
