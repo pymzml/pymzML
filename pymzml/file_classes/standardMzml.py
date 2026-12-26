@@ -210,19 +210,18 @@ class StandardMzml(object):
                         byte_offset = element_after[1] - jump_history["backwards"] * (
                             offset_scale * average_spec_between_m1_p1 * spec_offset_p1
                         )
-                    byte_offset = int(byte_offset)
+                    byte_offset = max(int(byte_offset), 0)
                     found_scan = False
                     chunk = b""
                     break_outer = False
 
                     for x in range(100):
-                        seeker.seek(
-                            max([os.SEEK_SET + byte_offset + x * chunk_size, 1])
-                        )
+                        seeker.seek(os.SEEK_SET + byte_offset + x * chunk_size)
                         chunk += seeker.read(chunk_size)
                     matches = re.finditer(regex_patterns.SPECTRUM_OPEN_PATTERN, chunk)
                     for _match_number, match in enumerate(matches):
-                        if match is not None:
+                        # a chunk can start inside a tag, after the "<"
+                        if match is not None and match.group().startswith(b"<"):
                             spec_info = match.groups()
                             spec_info = dict(zip(spec_info[0::2], spec_info[1::2]))
                             scan = int(re.search(b"[0-9]*$", spec_info[b"id"]).group())
@@ -651,21 +650,17 @@ class StandardMzml(object):
                     except ValueError:
                         first_scan = 0
                     #
-                    seek_list.append(
-                        (
-                            first_scan,
-                            seeker.tell() - chunk_size + match.start(),
-                        )
-                    )
+                    # the buffer starts at the beginning of the file
+                    seek_list.append((first_scan, match.start()))
                     break
             buffer = b""
             seeker.seek(0, os.SEEK_END)
+            end = file_size = seeker.tell()
             for x in range(1, 100):
-                try:
-                    seeker.seek(-x * chunk_size, os.SEEK_END)
-                except OSError:
-                    break
-                chunk = seeker.read(chunk_size)
+                start = max(file_size - x * chunk_size, 0)
+                seeker.seek(start)
+                chunk = seeker.read(end - start)
+                end = start
                 buffer = chunk + buffer
                 # match = list(self.regex['spec_title_pattern'].finditer(buffer))
 
@@ -676,13 +671,16 @@ class StandardMzml(object):
                     id_match = regex_patterns.SPECTRUM_ID_PATTERN_SIMPLE.search(
                         buffer[matches[-1].start() :]
                     )
-                    last_scan = int(re.search(b"[0-9]*$", id_match.group("id")).group())
-                    seek_list.append(
-                        (
-                            last_scan,
-                            seeker.tell() - chunk_size + matches[-1].start(),
+                    try:
+                        last_scan = int(
+                            re.search(b"[0-9]*$", id_match.group("id")).group()
                         )
-                    )
+                    except ValueError:
+                        # the ID does not end in a number
+                        break
+                    seek_list.append((last_scan, start + matches[-1].start()))
+                    break
+                if start == 0:
                     break
         return seek_list
 
