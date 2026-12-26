@@ -64,10 +64,6 @@ PYMZML_WRONG = {
         483,
         "PSI-MS types the value as a string, pymzML returns a float",
     ),
-    ("mini_numpress.chrom.mzML", "chromatogram intensity", "some_test_id"): (
-        484,
-        "the accession says pic, the name linear; pymzML goes by the name",
-    ),
 }
 
 # Decided as both right: pymzML returns chromatogram times in the unit the file

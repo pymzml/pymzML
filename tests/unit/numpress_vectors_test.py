@@ -289,6 +289,24 @@ def test_read_slof_spectrum(read_spectrum, term, pack):
 
 
 @pytest.mark.contract
+@pytest.mark.parametrize(
+    "accession_of, name_of, pack",
+    [
+        pytest.param(LINEAR_TERM, PIC_TERM, plain, id="codec"),
+        pytest.param(LINEAR_ZLIB_TERM, LINEAR_TERM, zlibbed, id="zlib"),
+        pytest.param(LINEAR_TERM, LINEAR_ZLIB_TERM, plain, id="no zlib"),
+    ],
+)
+def test_read_spectrum_by_compression_accession(
+    read_spectrum, accession_of, name_of, pack
+):
+    """The accession identifies the term, the name is only a label."""
+    term = (accession_of[0], name_of[1])
+    spectrum = read_spectrum(4, (MZ_ARRAY, term, pack(LINEAR_INTEGERS)))
+    assert_decoded_linear(spectrum.mz, INTEGERS, 1e5)
+
+
+@pytest.mark.contract
 def test_read_spectrum_with_a_codec_per_array(read_spectrum):
     spectrum = read_spectrum(
         4,

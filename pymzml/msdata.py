@@ -65,6 +65,19 @@ _NUMPRESS_COMPRESSIONS = {
     "ms-np-slof": ("slof", False),
 }
 
+# Compression term names by accession. The accession identifies the term, the
+# name written in the file is only a label.
+_COMPRESSION_NAMES = {
+    "MS:1000574": "zlib compression",
+    "MS:1000576": "no compression",
+    "MS:1002312": "MS-Numpress linear prediction compression",
+    "MS:1002313": "MS-Numpress positive integer compression",
+    "MS:1002314": "MS-Numpress short logged float compression",
+    "MS:1002746": "MS-Numpress linear prediction compression followed by zlib compression",
+    "MS:1002747": "MS-Numpress positive integer compression followed by zlib compression",
+    "MS:1002748": "MS-Numpress short logged float compression followed by zlib compression",
+}
+
 # Binary data type cvParam names (PSI-MS CV children of MS:1000518).
 FLOAT_32 = "32-bit float"
 FLOAT_64 = "64-bit float"
@@ -187,10 +200,13 @@ class MsData(object):
         comp = []
         if b_data_array is not None:
             for cvParam in b_data_array.iterfind("./{ns}cvParam".format(ns=self.ns)):
-                if "compression" in cvParam.get("name"):
-                    if "numpress" in cvParam.get("name").lower():
+                name = _COMPRESSION_NAMES.get(
+                    cvParam.get("accession"), cvParam.get("name")
+                )
+                if "compression" in name:
+                    if "numpress" in name.lower():
                         numpress_encoding = True
-                    comp.append(cvParam.get("name"))
+                    comp.append(name)
                 d_array_length = self.element.get("defaultArrayLength")
             if not numpress_encoding:
                 try:
