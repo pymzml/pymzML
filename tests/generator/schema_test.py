@@ -70,3 +70,24 @@ def test_index_list_offset_points_at_the_index_list(tmp_path):
     )
 
     assert content[index_list_offset:].startswith(b"<indexList ")
+
+
+def test_header_count_is_the_number_of_spectra_by_default(tmp_path):
+    synthetic = write_mzml(tmp_path)
+    document = etree.fromstring(synthetic.content)
+
+    spectrum_list = document.find(".//mzml:spectrumList", MZML_NS)
+
+    assert spectrum_list.get("count") == "5"
+
+
+def test_inconsistent_header_count_is_written_as_given(tmp_path, indexed_mzml_schema):
+    """The schema doesn't relate the count to the spectra, so the file is valid."""
+    synthetic = write_mzml(tmp_path, spectrum_list_count=7)
+    document = etree.fromstring(synthetic.content)
+
+    spectrum_list = document.find(".//mzml:spectrumList", MZML_NS)
+
+    assert spectrum_list.get("count") == "7"
+    assert len(spectrum_list.findall("mzml:spectrum", MZML_NS)) == 5
+    assert indexed_mzml_schema.validate(document), indexed_mzml_schema.error_log

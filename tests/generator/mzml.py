@@ -5,10 +5,14 @@ to its path, the spectra it contains, so a test can compare what pymzML reads
 with what was written.
 
 Every container is written (issue #444): plain, gzip, indexed gzip (GSGR
-index) and in-memory bytes, each optionally as a single-line document. Every
-file has an mzML index, Thermo native IDs from one controller and LF line
-endings. The other axes of the variant grid in issue #441 (index states,
-native ID formats, line endings) are added as tests need them.
+index) and in-memory bytes, each optionally as a single-line document. The
+mzML index is present, absent or malformed (issue #445). Every file has Thermo
+native IDs from one controller and LF line endings. The other axes of the
+variant grid in issue #441 (GSGR index states, native ID formats, line
+endings) are added as tests need them.
+
+A deliberately broken file (a malformed mzML index) is labelled with
+``SyntheticFile.schema_valid`` false and is exempt from schema validation.
 """
 
 import base64
@@ -24,6 +28,15 @@ from pathlib import Path
 
 CONTAINERS = ("plain", "gzip", "indexed_gzip", "bytes")
 """Every container :func:`write_mzml` writes."""
+
+MZML_INDEX_STATES = ("present", "absent", "malformed")
+"""Every mzML index state :func:`write_mzml` writes.
+
+``"absent"`` writes a plain ``mzML`` document without the ``indexedmzML``
+wrapper. ``"malformed"`` writes an index in which every offset is the first
+spectrum's, a silent failure some converters show (see the comment in
+``StandardMzml._build_index``); the index still names every spectrum.
+"""
 
 MS_CV_VERSION = "4.1.33"
 """PSI-MS version declared in the cvList; one of the OBO files pymzML bundles."""
@@ -45,11 +58,22 @@ class SyntheticFile:
 
     ``path`` is ``None`` for the ``"bytes"`` container, which is never written
     to disk; ``content`` is the file's bytes as written, for every container.
+    ``mzml_index`` is one of :data:`MZML_INDEX_STATES`.
     """
 
     path: Path | None
     content: bytes
     spectra: tuple[SyntheticSpectrum, ...]
+    mzml_index: str = "present"
+
+    @property
+    def schema_valid(self):
+        """Whether the file is meant to pass mzML schema validation.
+
+        False for deliberately broken files (a malformed mzML index), which
+        the generator's schema tests leave out.
+        """
+        return self.mzml_index != "malformed"
 
     def source(self):
         """What to open with ``pymzml.run.Reader``.
@@ -82,8 +106,14 @@ def _spectra():
     return tuple(spectra)
 
 
-def write_mzml(directory, container="plain", single_line=False):
-    """Write an indexed mzML file into ``directory``.
+def write_mzml(
+    directory,
+    container="plain",
+    single_line=False,
+    mzml_index="present",
+    spectrum_list_count=None,
+):
+    """Write an mzML file into ``directory``.
 
     Arguments:
         directory (Path): folder to write into, normally pytest's ``tmp_path``.
@@ -93,12 +123,25 @@ def write_mzml(directory, container="plain", single_line=False):
             ``synthetic.mzML.gz`` with a GSGR index (see :func:`_indexed_gzip`)
             and ``"bytes"`` writes nothing: use :meth:`SyntheticFile.source`.
         single_line (bool): write the mzML document without line breaks.
+        mzml_index (str): one of :data:`MZML_INDEX_STATES`.
+        spectrum_list_count (int): the spectrum count declared in the header
+            (``<spectrumList count>``). Defaults to the number of spectra
+            written; pass another number for a deliberately inconsistent file.
 
     Returns:
         SyntheticFile: the path written, the file's bytes and the spectra.
     """
+    if mzml_index not in MZML_INDEX_STATES:
+        raise ValueError(f"unknown mzML index state: {mzml_index!r}")
     spectra = _spectra()
-    document, spectrum_starts = _indexed_mzml(spectra, single_line=single_line)
+    if spectrum_list_count is None:
+        spectrum_list_count = len(spectra)
+    document, spectrum_starts = _mzml(
+        spectra,
+        spectrum_list_count,
+        single_line=single_line,
+        mzml_index=mzml_index,
+    )
     if container == "plain":
         name, content = "synthetic.mzML", document
     elif container == "gzip":
@@ -107,37 +150,51 @@ def write_mzml(directory, container="plain", single_line=False):
         name = "synthetic.mzML.gz"
         content = _indexed_gzip(document, spectrum_starts, spectra)
     elif container == "bytes":
-        return SyntheticFile(path=None, content=document, spectra=spectra)
+        return SyntheticFile(
+            path=None, content=document, spectra=spectra, mzml_index=mzml_index
+        )
     else:
         raise ValueError(f"unknown container: {container!r}")
     path = Path(directory) / name
     path.write_bytes(content)
-    return SyntheticFile(path=path, content=content, spectra=spectra)
+    return SyntheticFile(
+        path=path, content=content, spectra=spectra, mzml_index=mzml_index
+    )
 
 
-def _indexed_mzml(spectra, single_line=False):
-    """The indexed mzML document, and the byte offset of each spectrum in it.
+def _mzml(spectra, spectrum_list_count, single_line=False, mzml_index="present"):
+    """The mzML document, and the byte offset of each spectrum in it.
 
     With ``single_line``, every line break and the indentation after it are
     left out, so the whole document is one line (as some converters write it,
     issue #370). Offsets and checksum are computed on the bytes as written.
+    Without an mzML index (``mzml_index="absent"``) the root element is
+    ``mzML``; otherwise it is ``indexedmzML``, followed by the index.
     """
 
     def layout(text):
         return re.sub(r"\n *", "", text) if single_line else text
 
+    indexed = mzml_index != "absent"
+    header = _HEADER if indexed else _UNINDEXED_HEADER
     indent = "" if single_line else "      "
 
     document = layout(
-        _HEADER.format(count=len(spectra), ms_cv_version=MS_CV_VERSION)
+        header.format(count=spectrum_list_count, ms_cv_version=MS_CV_VERSION)
     ).encode("utf-8")
     offsets = []
     for position, spectrum in enumerate(spectra):
         document += indent.encode("utf-8")
         offsets.append((spectrum.native_id, len(document)))
         document += layout(_spectrum_xml(position, spectrum)).encode("utf-8")
+    spectrum_starts = [offset for _, offset in offsets]
+    if not indexed:
+        document += layout(_FOOTER).encode("utf-8")
+        return document, spectrum_starts
     document += layout(_FOOTER + "  ").encode("utf-8")
 
+    if mzml_index == "malformed":
+        offsets = [(native_id, spectrum_starts[0]) for native_id, _ in offsets]
     index_list_offset = len(document)
     index = [
         '<indexList count="1">\n',
@@ -155,7 +212,7 @@ def _indexed_mzml(spectra, single_line=False):
     # SHA-1 from the start of the file to the end of the fileChecksum open tag.
     checksum = hashlib.sha1(document).hexdigest()
     document += layout(f"{checksum}</fileChecksum>\n</indexedmzML>\n").encode("utf-8")
-    return document, [offset for _, offset in offsets]
+    return document, spectrum_starts
 
 
 GSGR_WIDTH = 8
@@ -315,6 +372,13 @@ _HEADER = """\
     <run id="synthetic" defaultInstrumentConfigurationRef="IC1" defaultSourceFileRef="RAW1">
       <spectrumList count="{count}" defaultDataProcessingRef="generation">
 """
+
+# The unindexed document's start: mzML is the root element.
+_UNINDEXED_HEADER = _HEADER.replace(
+    '<indexedmzML xmlns="http://psi.hupo.org/ms/mzml">\n  <mzML version="1.1.0"',
+    '<mzML xmlns="http://psi.hupo.org/ms/mzml" version="1.1.0"',
+)
+assert _UNINDEXED_HEADER != _HEADER
 
 _FOOTER = """\
       </spectrumList>

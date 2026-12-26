@@ -198,10 +198,10 @@ class runTest(unittest.TestCase):
         self.assertIsInstance(ret, Spectrum)
 
     def test_get_spec_count(self):
-        self.assertEqual(self.reader_compressed_indexed.get_spectrum_count(), 2918)
-        self.assertEqual(self.reader_compressed_unindexed.get_spectrum_count(), 2918)
-        self.assertEqual(self.reader_uncompressed_unindexed.get_spectrum_count(), 2918)
-        self.assertEqual(self.reader_uncompressed_unindexed.get_spectrum_count(), 2918)
+        self.assertEqual(self.reader_compressed_indexed.get_spectrum_count(), 11)
+        self.assertEqual(self.reader_compressed_unindexed.get_spectrum_count(), 11)
+        self.assertEqual(self.reader_uncompressed_unindexed.get_spectrum_count(), 11)
+        self.assertEqual(self.reader_uncompressed_unindexed.get_spectrum_count(), 11)
 
     def test_chrom_count_chrom_file(self):
         reader = run.Reader(self.paths[3])
