@@ -20,6 +20,10 @@ scan number), so :func:`native_id` reads the ``id`` attribute of the
 spectrum's ``element``, the XML element a ``Spectrum`` is constructed from.
 """
 
+import io
+import re
+from unittest.mock import patch
+
 import pytest
 
 import pymzml
@@ -106,6 +110,41 @@ def test_integer_key_is_the_scan_number(synthetic, scan_number, expected_native_
         spectrum = reader[scan_number]
 
     assert native_id(spectrum) == expected_native_id
+
+
+@pytest.mark.characterisation
+@pytest.mark.parametrize("padding", [0, 6])
+def test_scan_lookup_uses_valid_index_without_rescanning(tmp_path, padding):
+    synthetic = write_mzml(tmp_path)
+    content = re.sub(
+        rb">(\d+)</offset>",
+        lambda m: f">{int(m[1]) - padding}</offset>".encode(),
+        synthetic.content,
+    )
+    synthetic.path.write_bytes(content)
+
+    class IndexedFile(io.BytesIO):
+        def read(self, size=-1):
+            assert self.tell() != 0, "lookup rescanned the file from the start"
+            return super().read(size)
+
+    with pymzml.run.Reader(synthetic.source()) as reader:
+        with patch("builtins.open", return_value=IndexedFile(content)):
+            assert native_id(reader[3]) == NATIVE_IDS[2]
+
+
+@pytest.mark.characterisation
+@pytest.mark.parametrize("target", [b"<spectrum ", b"<spectrumList", b"<indexList "])
+def test_scan_lookup_with_repeated_index_offsets(tmp_path, target):
+    synthetic = write_mzml(tmp_path)
+    offset = synthetic.content.index(target)
+    # Every entry points to the first spectrum (#492) or outside the spectra.
+    synthetic.path.write_bytes(
+        re.sub(rb">\d+</offset>", f">{offset}</offset>".encode(), synthetic.content)
+    )
+
+    with pymzml.run.Reader(synthetic.source()) as reader:
+        assert native_id(reader[3]) == NATIVE_IDS[2]
 
 
 @pytest.mark.known_failures(NATIVE_ID_ACCESS_FAILURES)

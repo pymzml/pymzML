@@ -121,24 +121,42 @@ class StandardMzml(object):
                     raise StopIteration
 
         elif identifier in self.offset_dict:
-            start = self.offset_dict[identifier]
-
             seeker = self.get_binary_file_handler()
-            seeker.seek(start[0])
-            start, end = self._read_to_spec_end(seeker)
+            if not isinstance(identifier, int) or self.index_regex is not None:
+                return self._read_indexed_item(seeker, self.offset_dict[identifier][0])
 
-            self.file_handler.seek(start, 0)
-            data = self.file_handler.read(end)
-            if data.startswith("<spectrum"):
-                spectrum = spec.Spectrum(XML(data), measured_precision=5e-6)
-            elif data.startswith("<chromatogram"):
-                spectrum = chromatogram.Chromatogram(XML(data))
+            with seeker:
+                for attempt in range(2):
+                    start = self.offset_dict[identifier][0]
+                    seeker.seek(start)
+                    # An offset may include the indentation before the tag.
+                    while (first := seeker.read(1)).isspace():
+                        start += 1
+                    if re.match(rb"<spectrum\s", first + seeker.read(9)):
+                        spectrum = self._read_indexed_item(seeker, start)
+                        native_id = spectrum.element.get("id", "")
+                        if self._scan_number(native_id) == identifier:
+                            return spectrum
+                    if attempt:
+                        raise KeyError(identifier)
+                    # Some converters point every scan at the first spectrum.
+                    self._build_index_from_scratch(seeker, scan_numbers=True)
         elif type(identifier) == str:
             return self._search_string_identifier(identifier)
         else:
             spectrum = self._binary_search(identifier)
 
         return spectrum
+
+    def _read_indexed_item(self, seeker, start):
+        seeker.seek(start)
+        start, end = self._read_to_spec_end(seeker)
+        self.file_handler.seek(start, 0)
+        data = self.file_handler.read(end)
+        if data.startswith("<spectrum"):
+            return spec.Spectrum(XML(data), measured_precision=5e-6)
+        if data.startswith("<chromatogram"):
+            return chromatogram.Chromatogram(XML(data))
 
     def _binary_search(self, target_index):
         """
@@ -380,7 +398,16 @@ class StandardMzml(object):
 
         seeker.close()
 
-    def _build_index_from_scratch(self, seeker):
+    @staticmethod
+    def _scan_number(native_id):
+        match = regex_patterns.SPECTRUM_ID_PATTERN2.search(native_id)
+        if match:
+            return int(match.group(2))
+        # Binary search also caches IDs with just a trailing number.
+        match = re.search(r"\d+$", native_id)
+        return int(match.group()) if match else None
+
+    def _build_index_from_scratch(self, seeker, scan_numbers=False):
         """Build an index of spectra/chromatogram data with offsets by parsing the file."""
 
         def get_data_indices(fh, chunksize=8192, lookback_size=100):
@@ -425,7 +452,12 @@ class StandardMzml(object):
                 for m in chromexp.finditer(chunk):
                     chrom_positions[m.group(1).decode("utf-8")] = offset + m.start()
                 for m in specexp.finditer(chunk):
-                    spec_positions[m.group(1).decode("utf-8")] = offset + m.start()
+                    key = m.group(1).decode("utf-8")
+                    if scan_numbers:
+                        scan = self._scan_number(key)
+                        if scan is not None:
+                            key = scan
+                    spec_positions[key] = offset + m.start()
 
                 # also look for the total count of chromatograms and spectra
                 # -> must be the same as the content of our dict!
@@ -607,7 +639,8 @@ class StandardMzml(object):
         start_pos = seeker.tell()
         data_chunk = seeker.read(chunk_size)
         while end_found is False:
-            data_chunk += seeker.read(chunk_size)
+            chunk = seeker.read(chunk_size)
+            data_chunk += chunk
             tag_end, seeker = self._read_until_tag_end(seeker)
             data_chunk += tag_end
             if regex_patterns.SPECTRUM_CLOSE_PATTERN.search(data_chunk):
@@ -618,6 +651,8 @@ class StandardMzml(object):
                 match = regex_patterns.CHROMATOGRAM_CLOSE_PATTERN.search(data_chunk)
                 end_pos = match.end()
                 end_found = True
+            elif not chunk:
+                raise EOFError("Missing spectrum or chromatogram closing tag")
         return (start_pos, end_pos)
 
     def _read_extremes(self):
