@@ -69,8 +69,9 @@ suites run side by side:
 * ``tests/legacy/`` holds the previous test suite. It is **frozen**: it keeps
   running until the new suite covers its behaviour, and then it is retired test
   by test. **Do not add new tests to it.** The only edits made to it are path
-  fixes needed after moving it there and expected values that follow a
-  corrected file in ``tests/data`` (#445); it still writes into
+  fixes needed after moving it there, expected values that follow a
+  corrected file in ``tests/data`` (#445), and closing files that Windows could
+  not delete otherwise (#447); it still writes into
   ``tests/data``, which new tests must not do.
 * New tests go into the other folders under ``tests/`` and are written as plain
   pytest functions (no ``unittest.TestCase`` classes). Give each new folder an

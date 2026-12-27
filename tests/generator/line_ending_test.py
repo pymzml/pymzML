@@ -33,14 +33,21 @@ def test_every_line_ends_in_crlf(tmp_path, container, mzml_index):
     assert re.search(rb"(?<!\r)\n|\r(?!\n)", document) is None
 
 
-def test_crlf_changes_nothing_but_the_line_endings_offsets_and_checksum(tmp_path):
+def test_crlf_document_differs_from_the_lf_one_in_line_endings_only(tmp_path):
+    """Without an mzML index, so there are no offsets or checksum to differ."""
     lf = write_mzml(tmp_path, mzml_index="absent", chromatograms=True)
     crlf = write_mzml(
         tmp_path, mzml_index="absent", chromatograms=True, line_ending="crlf"
     )
 
     assert crlf.content.replace(b"\r\n", b"\n") == lf.content
-    assert (lf.line_ending, crlf.line_ending) == ("lf", "crlf")
+
+
+@pytest.mark.parametrize("line_ending", ["lf", "crlf"])
+def test_file_is_labelled_with_its_line_ending(tmp_path, line_ending):
+    synthetic = write_mzml(tmp_path, line_ending=line_ending)
+
+    assert synthetic.line_ending == line_ending
 
 
 @pytest.mark.parametrize("container", CONTAINERS)
@@ -76,18 +83,24 @@ def test_mzml_index_offsets_count_the_carriage_returns(tmp_path, name):
         )
 
 
-def test_index_list_offset_and_checksum_count_the_carriage_returns(tmp_path):
-    synthetic = write_mzml(tmp_path, line_ending="crlf")
-    content = synthetic.content
+def test_index_list_offset_counts_the_carriage_returns(tmp_path):
+    content = write_mzml(tmp_path, line_ending="crlf").content
     document = etree.fromstring(content)
+
     index_list_offset = int(
         document.findtext("mzml:indexListOffset", namespaces=MZML_NS)
     )
+
+    assert content[index_list_offset:].startswith(b"<indexList ")
+
+
+def test_checksum_covers_the_carriage_returns(tmp_path):
+    content = write_mzml(tmp_path, line_ending="crlf").content
+    document = etree.fromstring(content)
     # The checksum covers the file up to and including this tag.
     tag = b"<fileChecksum>"
     checksummed = content[: content.index(tag) + len(tag)]
 
-    assert content[index_list_offset:].startswith(b"<indexList ")
     assert (
         document.findtext("mzml:fileChecksum", namespaces=MZML_NS)
         == hashlib.sha1(checksummed).hexdigest()

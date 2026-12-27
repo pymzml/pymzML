@@ -96,7 +96,8 @@ class NumpressSpectrumTest(unittest.TestCase):
     def _check(self):
         for name, (mz_param, i_param, rtol) in CASES.items():
             with self.subTest(name):
-                spec = next(iter(run.Reader(self._write(name, mz_param, i_param))))
+                with run.Reader(self._write(name, mz_param, i_param)) as reader:
+                    spec = next(iter(reader))
                 np.testing.assert_allclose(spec.mz, MZ, rtol=1e-6)
                 np.testing.assert_allclose(spec.i, INTENSITY, rtol=rtol)
 

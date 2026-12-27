@@ -50,7 +50,7 @@ CHROMATOGRAM_COUNT_FAILURES = {
 
 @pytest.fixture(params=THERMO_VARIANTS)
 def synthetic(request, tmp_path):
-    """The generated file with chromatograms, in every variant with Thermo native IDs."""
+    """The generated file with chromatograms, in every Thermo variant."""
     return write_variant(request, tmp_path, chromatograms=True)
 
 
