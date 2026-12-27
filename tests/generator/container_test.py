@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from generator.mzml import CONTAINERS, write_mzml
+from generator.expected_native_ids import NATIVE_IDS
+from generator.mzml import CONTAINERS, NATIVE_ID_FORMATS, write_mzml
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
 MZML_NS = {"mzml": "http://psi.hupo.org/ms/mzml"}
@@ -129,6 +130,55 @@ def test_gsgr_offset_starts_the_spectrum_it_names(tmp_path, scan_number, single_
         f'<spectrum index="{scan_number - 1}" id="{native_id}"'.encode()
     )
     assert block.rstrip().endswith(b"</spectrum>")
+
+
+@pytest.mark.parametrize("native_id_format", NATIVE_ID_FORMATS)
+@pytest.mark.parametrize("container", CONTAINERS)
+def test_container_holds_the_native_ids_of_the_format(
+    tmp_path, container, native_id_format
+):
+    synthetic = write_mzml(
+        tmp_path, container=container, native_id_format=native_id_format
+    )
+
+    document = etree.fromstring(UNPACK[container](synthetic.content))
+
+    spectra = document.iterfind(".//mzml:spectrum", MZML_NS)
+    assert [s.get("id") for s in spectra] == NATIVE_IDS[native_id_format]
+
+
+@pytest.mark.parametrize(
+    ("native_id_format", "last_with_number"),
+    [
+        (
+            "thermo_two_controllers",
+            {
+                "1": "controllerType=4 controllerNumber=1 scan=1",
+                "2": "controllerType=4 controllerNumber=1 scan=2",
+                "3": "controllerType=0 controllerNumber=1 scan=3",
+            },
+        ),
+        ("peak_list", {str(n): f"index={n}" for n in range(5)}),
+        ("custom", {}),
+    ],
+)
+def test_gsgr_index_keeps_the_last_spectrum_with_each_number(
+    tmp_path, native_id_format, last_with_number
+):
+    """As ``pymzml.utils.utils.index_gzip`` writes it when numbers repeat."""
+    synthetic = write_mzml(
+        tmp_path, container="indexed_gzip", native_id_format=native_id_format
+    )
+
+    named = {}
+    for key, offset in _gsgr_index(synthetic.content).items():
+        if key.isdigit():
+            block = zlib.decompressobj(-zlib.MAX_WBITS).decompress(
+                synthetic.content[offset:]
+            )
+            named[key] = etree.fromstring(block.strip()).get("id")
+
+    assert named == last_with_number
 
 
 def test_bytes_container_writes_no_file(tmp_path):

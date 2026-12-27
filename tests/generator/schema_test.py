@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from generator.mzml import write_mzml
+from generator.expected_native_ids import NATIVE_IDS
+from generator.mzml import NATIVE_ID_FORMATS, write_mzml
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
 MZML_NS = {"mzml": "http://psi.hupo.org/ms/mzml"}
@@ -128,7 +129,7 @@ def test_malformed_index_points_every_entry_at_the_first_spectrum(
     ("mzml_index", "schema_valid"),
     [("present", True), ("absent", True), ("malformed", False)],
 )
-def test_only_a_malformed_index_is_labelled_as_broken(
+def test_only_a_malformed_index_state_is_labelled_as_broken(
     tmp_path, mzml_index, schema_valid
 ):
     synthetic = write_mzml(tmp_path, mzml_index=mzml_index)
@@ -140,3 +141,52 @@ def test_only_a_malformed_index_is_labelled_as_broken(
 def test_unknown_index_state_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="mzML index state"):
         write_mzml(tmp_path, mzml_index="missing")
+
+
+# The PSI-MS native ID format each file declares.
+NATIVE_ID_FORMAT_ACCESSIONS = {
+    "thermo": "MS:1000768",
+    "thermo_two_controllers": "MS:1000768",
+    "wiff": "MS:1000770",
+    "bruker_tdf": "MS:1002818",
+    "waters": "MS:1000769",
+    "scan_number_only": "MS:1000776",
+    "peak_list": "MS:1000774",
+    "custom": "MS:1000824",
+}
+
+
+def test_every_native_id_format_has_expected_values():
+    assert set(NATIVE_IDS) == set(NATIVE_ID_FORMATS)
+    assert set(NATIVE_ID_FORMAT_ACCESSIONS) == set(NATIVE_ID_FORMATS)
+
+
+@pytest.mark.parametrize("native_id_format", NATIVE_ID_FORMATS)
+def test_file_declares_its_native_id_format(tmp_path, native_id_format):
+    synthetic = write_mzml(tmp_path, native_id_format=native_id_format)
+
+    document = etree.fromstring(synthetic.content)
+
+    source_file_terms = [
+        param.get("accession")
+        for param in document.iterfind(".//mzml:sourceFile/mzml:cvParam", MZML_NS)
+    ]
+    assert NATIVE_ID_FORMAT_ACCESSIONS[native_id_format] in source_file_terms
+
+
+@pytest.mark.parametrize("native_id_format", NATIVE_ID_FORMATS)
+def test_only_custom_native_ids_break_the_schema(
+    tmp_path, indexed_mzml_schema, native_id_format
+):
+    """The schema wants ``key=value`` pairs in the id; the custom IDs aren't."""
+    synthetic = write_mzml(tmp_path, native_id_format=native_id_format)
+
+    valid = indexed_mzml_schema.validate(etree.fromstring(synthetic.content))
+
+    assert valid is (native_id_format != "custom"), indexed_mzml_schema.error_log
+    assert synthetic.schema_valid is valid
+
+
+def test_unknown_native_id_format_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="native ID format"):
+        write_mzml(tmp_path, native_id_format="sciex")

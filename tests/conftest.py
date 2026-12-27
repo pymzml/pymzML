@@ -21,7 +21,7 @@ MARKERS = {
         "journey fails on these file variants because of a known bug: maps "
         "variant id to issue (e.g. {'gzip': '#486'}); the journeys' synthetic "
         "fixture turns each into xfail(strict=True) with that reason. Keyword "
-        "arguments restrict it to some parameter values (e.g. scan_number=(3, 5))"
+        "arguments restrict it to some parameter values (e.g. position=(2, 4))"
     ),
 }
 
