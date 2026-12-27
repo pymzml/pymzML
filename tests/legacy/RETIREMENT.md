@@ -54,20 +54,20 @@ mzML index and Thermo native IDs.
 The journeys in `tests/journeys/access_test.py` also run over gzip, indexed
 gzip (GSGR index) and in-memory bytes (with line breaks, and single-line).
 
-### `file_io_standard_gzip_test.py`: keep until #448
+### `file_io_standard_gzip_test.py`: can be deleted
 
 | Legacy test | Covered by |
 | --- | --- |
 | `test_getitem_5` | `test_integer_key_is_the_scan_number[gzip-…]` |
-| `test_getitem_tic` | nothing yet: chromatogram access (#448) |
+| `test_getitem_tic` | `test_access_by_id_returns_that_chromatogram[gzip-TIC]` (#448) |
 
-### `file_io_indexed_gzip_test.py`: keep until #448
+### `file_io_indexed_gzip_test.py`: can be deleted
 
 | Legacy test | Covered by |
 | --- | --- |
 | `test_build_index` | `test_integer_key_is_the_scan_number[indexed_gzip-…]`, which reads through the GSGR index (the legacy test only checks that `offset_dict` is not `None`) |
 | `test_getitem_5` | `test_integer_key_is_the_scan_number[indexed_gzip-…]` |
-| `test_getitem_tic` | nothing yet: chromatogram access (#448) |
+| `test_getitem_tic` | `test_access_by_id_returns_that_chromatogram[indexed_gzip-TIC]` (#448) |
 
 ## OpenMS expected values (#452)
 
@@ -113,3 +113,29 @@ it is unique.
 No legacy test is replaced. `test_read_custom_regex` in `main_reader_test.py`
 also reads custom native IDs, but it tests `Reader(index_regex=...)`, which the
 journeys don't use.
+
+## Chromatogram access and context manager (#448)
+
+New tests: `tests/journeys/chromatogram_test.py` and
+`tests/journeys/context_manager_test.py`, on a generated file with five spectra,
+a TIC and an SRM chromatogram, in every container and mzML index state. The
+`test_getitem_tic` tests of the two gzip modules are mapped above (#444).
+
+### `access_spectra_and_chromatograms_test.py`: partly covered
+
+Its file has chromatograms but no spectra, so `test_get_spectrum_method` and
+`test_skip_chromatogram_parameter` always skip themselves.
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_skip_chromatogram_parameter` | `test_iteration_yields_chromatograms_after_the_spectra_when_asked`, `test_iteration_skips_chromatograms_by_default` |
+| `test_get_chromatogram_method` | access by ID: `test_access_by_id_returns_that_chromatogram`. By position: only as strict xfails (#502), because the generated file has spectra; keep until #502 is fixed |
+| `test_get_spectrum_method` | nothing yet |
+| `test_chromatogram_index_out_of_range`, `test_chromatogram_invalid_identifier` | nothing yet |
+
+### `main_reader_test.py`: keep (other tests not mapped yet)
+
+`test_chrom_count_spec_file` asserts that the chromatogram count of a file with
+spectra is `None`. That is bug #502, so fixing it means updating that test.
+`test_chrom_count_chrom_file` reads the count of a file without spectra, which
+the generator does not write: not covered.

@@ -89,14 +89,16 @@ suites run side by side:
     malformed mzML index, custom native IDs) are labelled
     ``synthetic.schema_valid == False`` and exempt from schema validation.
     ``spectrum_list_count=`` writes a header count that differs from the
-    spectra in the file. Open the result with ``Reader(synthetic.source())``,
+    spectra in the file, and ``chromatograms=True`` adds a TIC and an SRM
+    chromatogram. Open the result with ``Reader(synthetic.source())``,
     which is the path or, for bytes, a new ``io.BytesIO``. Prefer a generated
     file to a new file in ``tests/data``.
   * ``tests/journeys/`` reads those files through the public API (``Reader``,
     ``Spectrum``, ``Chromatogram``). Every access asserts that the returned
     spectrum has the native ID that was asked for. Each journey test carries
     exactly one of the markers ``contract`` or ``characterisation``; a test
-    with neither or both stops the run.
+    with neither or both stops the run. The file variants and the handling of
+    known failures are shared by the journey modules, in ``variants.py``.
   * ``tests/unit/`` checks decoding and metadata against independent sources
     of truth: the MS-Numpress reference vectors, and what OpenMS reads from the
     files in ``tests/data``.
