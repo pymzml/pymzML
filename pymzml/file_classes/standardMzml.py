@@ -338,29 +338,29 @@ class StandardMzml(object):
             sim_index_pattern = regex_patterns.SIM_INDEX_PATTERN
 
             for line in seeker:
-                match_spec = spectrum_index_pattern.search(line)
-                if match_spec and match_spec.group("nativeID") == b"":
-                    match_spec = None
-                match_sim = sim_index_pattern.search(line)
                 if self.index_regex is None:
+                    match_spec = spectrum_index_pattern.search(line)
+                    if match_spec and match_spec.group("nativeID") == b"":
+                        match_spec = None
                     if match_spec:
                         offset = int(bytes.decode(match_spec.group("offset")))
                         native_id = int(bytes.decode(match_spec.group("nativeID")))
                         self.offset_dict[native_id] = offset
-                    elif match_sim:
-                        offset = int(bytes.decode(match_sim.group("offset")))
-                        native_id = bytes.decode(match_sim.group("nativeID"))
-                        try:
-                            native_id = int(
-                                regex_patterns.SPECTRUM_ID_PATTERN2.search(
-                                    native_id
-                                ).group(2)
-                            )
-                        except AttributeError:
-                            # match is None and has no attribute group,
-                            # so use the whole string as ID
-                            pass
-                        self.offset_dict[native_id] = (offset,)
+                    else:
+                        for match_sim in sim_index_pattern.finditer(line):
+                            offset = int(bytes.decode(match_sim.group("offset")))
+                            native_id = bytes.decode(match_sim.group("nativeID"))
+                            try:
+                                native_id = int(
+                                    regex_patterns.SPECTRUM_ID_PATTERN2.search(
+                                        native_id
+                                    ).group(2)
+                                )
+                            except AttributeError:
+                                # match is None and has no attribute group,
+                                # so use the whole string as ID
+                                pass
+                            self.offset_dict[native_id] = (offset,)
                 else:
                     match = self.index_regex.search(line)
                     if match:

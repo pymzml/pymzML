@@ -143,3 +143,78 @@ def test_random_access_during_iteration_does_not_disturb_it(synthetic):
         rest = [native_id(spectrum) for spectrum in iterator]
 
     assert [first, *rest] == NATIVE_IDS
+
+
+def _write_single_line_mzml_with_tic(directory):
+    """Write a single-line indexed mzML file with three spectra and a TIC."""
+    padding = "x" * 2000
+    parts = [
+        '<indexedmzML><mzML xmlns="http://psi.hupo.org/ms/mzml" version="1.1.0">',
+        '<run id="r"><spectrumList count="3">',
+    ]
+    content = "".join(parts).encode("utf-8")
+    index = []
+
+    for scan in (1, 2, 3):
+        item_id = f"scan={scan}"
+        index.append((item_id, len(content)))
+        content += (
+            f'<spectrum index="{scan - 1}" id="{item_id}" defaultArrayLength="0">'
+            '<cvParam accession="MS:1000511" name="ms level" value="1"/>'
+            f'<userParam name="padding" value="{padding}"/>'
+            "</spectrum>"
+        ).encode("utf-8")
+
+    content += b'</spectrumList><chromatogramList count="1">'
+    tic_offset = len(content)
+    content += (
+        '<chromatogram index="0" id="TIC" defaultArrayLength="0">'
+        f'<userParam name="padding" value="{padding}"/>'
+        "</chromatogram>"
+    ).encode("utf-8")
+    content += b"</chromatogramList></run></mzML>"
+    index_start = len(content)
+    content += b'<indexList count="2"><index name="spectrum">'
+    content += "".join(
+        f'<offset idRef="{item_id}">{offset}</offset>' for item_id, offset in index
+    ).encode("utf-8")
+    content += (
+        f'</index><index name="chromatogram">'
+        f'<offset idRef="TIC">{tic_offset}</offset>'
+        f"</index></indexList><indexListOffset>{index_start}</indexListOffset>"
+        "</indexedmzML>"
+    ).encode("utf-8")
+    path = directory / "single_line_tic.mzML"
+    path.write_bytes(content)
+    return path
+
+
+@pytest.mark.characterisation
+@pytest.mark.parametrize(
+    ("scan_number", "expected_native_id"),
+    [(1, NATIVE_IDS[0]), (3, NATIVE_IDS[2]), (5, NATIVE_IDS[4])],
+)
+def test_single_line_access_by_scan_number_returns_that_spectrum(
+    tmp_path, scan_number, expected_native_id
+):
+    """A single-line mzML index stores every spectrum offset."""
+    synthetic = write_mzml(tmp_path, container="plain", single_line=True)
+
+    with pymzml.run.Reader(synthetic.source()) as reader:
+        spectrum = reader[scan_number]
+
+    assert isinstance(spectrum, pymzml.spec.Spectrum)
+    assert native_id(spectrum) == expected_native_id
+
+
+@pytest.mark.characterisation
+@pytest.mark.parametrize("scan_number", [1, 2, 3])
+def test_single_line_index_with_tic_returns_requested_spectrum(tmp_path, scan_number):
+    """A trailing TIC offset on the same line does not shadow spectrum offsets."""
+    path = _write_single_line_mzml_with_tic(tmp_path)
+
+    with pymzml.run.Reader(path) as reader:
+        spectrum = reader[scan_number]
+
+    assert isinstance(spectrum, pymzml.spec.Spectrum)
+    assert native_id(spectrum) == f"scan={scan_number}"

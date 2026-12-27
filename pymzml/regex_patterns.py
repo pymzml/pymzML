@@ -18,7 +18,7 @@ Catches:
 
 
 SIM_INDEX_PATTERN = re.compile(
-    b'(?P<type>idRef=")(?P<nativeID>.*)">(?P<offset>[0-9]*)</offset>'
+    b'(?P<type>idRef=")(?P<nativeID>[^"]*)">(?P<offset>[0-9]*)</offset>'
 )
 """
 Regex pattern for SIM index
