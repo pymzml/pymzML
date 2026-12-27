@@ -653,7 +653,8 @@ class Spectrum(MsData):
             accession(str): name of the XML tag
 
         Returns:
-            value (float or str): value of the XML tag
+            value (float or str): value of the XML tag, always a str for terms
+                PSI-MS types as xsd:string
         """
         #  TODO implement cache???
         if accession == "id":
@@ -668,10 +669,11 @@ class Spectrum(MsData):
             elements = []
             for x in self.element.iterfind(search_string):
                 val = x.attrib.get("value", "")
-                try:
-                    val = float(val)
-                except:
-                    pass
+                if not self.obo_translator.has_string_value(accession):
+                    try:
+                        val = float(val)
+                    except ValueError:
+                        pass
                 elements.append(val)
 
             if len(elements) == 0:

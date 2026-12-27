@@ -60,10 +60,6 @@ NEEDS_PYNUMPRESS = pytest.mark.skipif(
 # failures, so fixing the bug turns them red until the entry is removed. A
 # disagreement not decided here or below is a plain failure.
 PYMZML_WRONG = {
-    ("example.mzML", "meta value", "preset scan configuration"): (
-        483,
-        "PSI-MS types the value as a string, pymzML returns a float",
-    ),
     ("mini_numpress.chrom.mzML", "chromatogram intensity", "some_test_id"): (
         484,
         "the accession says pic, the name linear; pymzML goes by the name",

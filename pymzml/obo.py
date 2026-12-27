@@ -226,7 +226,26 @@ class OboTranslator(object):
                     if line.strip() != "" and collect is True:
                         k = line.find(":")
                         collections[line[:k]] = line[k + 1 :].strip()
+                        # PSI-MS releases spell the value type in either way
+                        if line.startswith(
+                            (
+                                "xref: value-type:xsd\\:string",
+                                "relationship: has_value_type xsd:string",
+                            )
+                        ):
+                            collections["value_type"] = "xsd:string"
         return
+
+    def has_string_value(self, accession):
+        """
+        Whether PSI-MS types the value of a term as a string.
+
+        Args:
+            accession (str): accession of the term, e.g. "MS:1000616"
+        """
+        if not self.__obo_parsed:
+            self.parseOBO()
+        return self.id.get(accession, {}).get("value_type") == "xsd:string"
 
     def add(self, collection_dict):
         """
