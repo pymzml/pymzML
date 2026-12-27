@@ -1,15 +1,16 @@
 """Synthetic mzML files with known contents, for tests.
 
-:func:`write_mzml` writes an mzML file for one file variant and returns, next
-to its path, the spectra and chromatograms it contains, so a test can compare what pymzML reads
-with what was written.
+:func:`write_mzml` writes an mzML file for one file variant and returns, next to
+its path, the spectra and chromatograms it contains, so a test can compare what
+pymzML reads with what was written.
 
-Every container is written (issue #444): plain, gzip, indexed gzip (GSGR
-index) and in-memory bytes, each optionally as a single-line document. The
-mzML index is present, absent or malformed (issue #445), and the native IDs
-follow one of :data:`NATIVE_ID_FORMATS` (issue #446). A file holds chromatograms,
-including a TIC, on request (issue #448). Every file has LF line endings. The other axes of the variant grid in issue #441 (GSGR index states,
-line endings) are added as tests need them.
+Every container is written (issue #444): plain, gzip, indexed gzip (GSGR index)
+and in-memory bytes, each optionally as a single-line document. The mzML index
+is present, absent or malformed (issue #445), and the native IDs follow one of
+:data:`NATIVE_ID_FORMATS` (issue #446). A file holds chromatograms, including a
+TIC, on request (issue #448). Every file has LF line endings. The other axes of
+the variant grid in issue #441 (GSGR index states, line endings) are added as
+tests need them.
 
 A deliberately broken file (a malformed mzML index, or custom native IDs) is
 labelled with ``SyntheticFile.schema_valid`` false and is exempt from schema
@@ -457,7 +458,10 @@ def _indexed_gzip(
       (FCOMMENT set): ``FU\x01``, the identifier and offset widths, then
       each identifier and the file offset of its block's deflate data,
       right-aligned and padded with ``\xac``, ended by ``\x00``. Both widths
-      grow with the longest identifier, as with ``index_gzip(idx_len=...)``.
+      are those of the longest identifier if that is longer than 8.
+      ``index_gzip`` doesn't widen them itself: with its default ``idx_len=8``
+      a longer chromatogram ID breaks the index, so the caller has to pass the
+      right ``idx_len``.
 
     Standard gzip readers skip the comment, so the file also decompresses as
     an ordinary multi-member gzip file.

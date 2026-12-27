@@ -8,7 +8,6 @@ import os
 
 import pytest
 
-import pymzml
 from generator.expected_native_ids import NATIVE_IDS
 from journeys.variants import (
     BYTES_OPENING_FAILURES,
@@ -116,9 +115,7 @@ def test_leaving_the_block_closes_the_stream_passed_in(synthetic_bytes):
     """In-memory bytes have no file handle; the caller's stream is closed."""
     stream = synthetic_bytes.source()
 
-    with pymzml.run.Reader(
-        stream, build_index_from_scratch=synthetic_bytes.mzml_index == "absent"
-    ):
+    with open_reader(synthetic_bytes, source=stream):
         assert not stream.closed
 
     assert stream.closed

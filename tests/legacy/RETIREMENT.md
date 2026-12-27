@@ -137,3 +137,5 @@ Its file has chromatograms but no spectra, so `test_get_spectrum_method` and
 
 `test_chrom_count_spec_file` asserts that the chromatogram count of a file with
 spectra is `None`. That is bug #502, so fixing it means updating that test.
+`test_chrom_count_chrom_file` reads the count of a file without spectra, which
+the generator does not write: not covered.

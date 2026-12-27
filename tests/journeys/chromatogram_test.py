@@ -25,9 +25,9 @@ TIC, SRM = CHROMATOGRAM_IDS
 
 # Known bugs, by variant.
 
-# Every chromatogram but the TIC is looked up in the mzML index, so a malformed
-# one returns a spectrum instead (#492). The TIC is searched for in the file; that
-# also works on bytes, as long as they can be opened.
+# In a plain file, every chromatogram but the TIC is looked up in the mzML index,
+# so a malformed one returns a spectrum instead (#492). The TIC is searched for in
+# the file; that also works on bytes, as long as they can be opened.
 SRM_FAILURES = {**BYTES_FAILURES, "plain-index_malformed": "#492"}
 # With spectra in the file, the reader doesn't see the chromatogram list (#502).
 CHROMATOGRAM_COUNT_FAILURES = {

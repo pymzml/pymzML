@@ -14,6 +14,7 @@ from lxml import etree
 from generator.container_test import MZML_NS, UNPACK, gsgr_index
 from generator.expected_chromatograms import CHROMATOGRAMS
 from generator.mzml import CONTAINERS, write_mzml
+from generator.schema_test import index_offsets
 
 IDS = list(CHROMATOGRAMS)
 LAYOUTS = pytest.mark.parametrize(
@@ -78,15 +79,6 @@ def test_chromatogram_holds_its_type_and_arrays(tmp_path, chromatogram_id):
     assert arrays == [expected.time, expected.intensity]
 
 
-def _index_offsets(document):
-    return {
-        offset.get("idRef"): int(offset.text)
-        for offset in document.iterfind(
-            "mzml:indexList/mzml:index[@name='chromatogram']/mzml:offset", MZML_NS
-        )
-    }
-
-
 @LAYOUTS
 @pytest.mark.parametrize("position", range(2))
 def test_index_offset_points_at_the_chromatogram_it_names(
@@ -94,7 +86,7 @@ def test_index_offset_points_at_the_chromatogram_it_names(
 ):
     synthetic = write_mzml(tmp_path, single_line=single_line, chromatograms=True)
 
-    offsets = _index_offsets(_document(synthetic))
+    offsets = index_offsets(synthetic.content, "chromatogram")
 
     assert list(offsets) == IDS
     assert synthetic.content[offsets[IDS[position]] :].startswith(
@@ -105,7 +97,7 @@ def test_index_offset_points_at_the_chromatogram_it_names(
 def test_malformed_index_points_chromatograms_at_the_first_spectrum(tmp_path):
     synthetic = write_mzml(tmp_path, mzml_index="malformed", chromatograms=True)
 
-    offsets = _index_offsets(_document(synthetic))
+    offsets = index_offsets(synthetic.content, "chromatogram")
 
     assert list(offsets) == IDS
     for offset in offsets.values():

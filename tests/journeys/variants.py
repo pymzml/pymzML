@@ -64,16 +64,17 @@ THERMO_VARIANTS = [
 ]
 
 
-def open_reader(synthetic, **kwargs):
+def open_reader(synthetic, source=None, **kwargs):
     """Open ``synthetic`` as a user would.
 
     Without an mzML index the user asks for a built offset table
     (``build_index_from_scratch=True``). A malformed index looks like any
-    other, so that file is opened with the default arguments. ``kwargs`` are
-    passed on to ``Reader``.
+    other, so that file is opened with the default arguments. Pass
+    ``source`` to keep hold of what is opened (default: ``synthetic.source()``);
+    ``kwargs`` are passed on to ``Reader``.
     """
     return pymzml.run.Reader(
-        synthetic.source(),
+        synthetic.source() if source is None else source,
         build_index_from_scratch=synthetic.mzml_index == "absent",
         **kwargs,
     )
