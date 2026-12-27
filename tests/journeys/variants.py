@@ -79,9 +79,8 @@ def open_reader(synthetic, source=None, **kwargs):
     Without an mzML index the user asks for a built offset table
     (``build_index_from_scratch=True``). A malformed index looks like any
     other, so that file is opened with the default arguments, and so is one with a
-    malformed GSGR index. Pass
-    ``source`` to keep hold of what is opened (default: ``synthetic.source()``);
-    ``kwargs`` are passed on to ``Reader``.
+    malformed GSGR index. Pass ``source`` to keep hold of what is opened (default:
+    ``synthetic.source()``); ``kwargs`` are passed on to ``Reader``.
     """
     return pymzml.run.Reader(
         synthetic.source() if source is None else source,

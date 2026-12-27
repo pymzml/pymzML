@@ -46,7 +46,7 @@ GSGR_INDEX_STATES = ("valid", "malformed")
 """Every GSGR index state :func:`write_mzml` writes (indexed gzip only).
 
 ``"malformed"`` breaks the GSGR index the way ``"malformed"`` breaks the mzML
-index: it still names every block, but every offset is that of the first
+index: it has the same entries as a valid one, but every offset is that of the first
 spectrum's block. The blocks themselves are intact.
 """
 

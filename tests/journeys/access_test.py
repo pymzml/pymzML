@@ -55,7 +55,7 @@ SCAN_NUMBER_VARIANTS = [
 
 # The gzip containers don't read the mzML index, so every index state fails
 # the same way. The GSGR index has no native IDs, so it makes no difference
-# whether it is malformed.
+# whether it is malformed. Once #486 is fixed, the malformed ones may need #505.
 NATIVE_ID_ACCESS_FAILURES = {
     **{
         variant_id: "#486"

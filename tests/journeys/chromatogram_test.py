@@ -1,9 +1,9 @@
 """Chromatogram journeys: reading chromatograms, including the TIC (#448).
 
 The generated file holds five spectra, then a TIC and an SRM chromatogram. The
-journeys run over every container, mzML index and GSGR index state (see ``variants.py``),
-with Thermo native IDs only: the native ID format is about spectra. Every access
-checks that the item returned has the ID that was asked for.
+journeys run over every container, mzML index and GSGR index state (see
+``variants.py``), with Thermo native IDs only: the native ID format is about
+spectra. Every access checks that the item returned has the ID that was asked for.
 """
 
 import pytest

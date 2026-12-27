@@ -11,6 +11,8 @@ either way of fixing one (reading the file correctly, or refusing to write it)
 turns the run red until the test is updated.
 """
 
+import gzip
+import zlib
 from typing import NamedTuple
 from xml.etree.ElementTree import ParseError
 
@@ -35,6 +37,13 @@ def convert(synthetic, **kwargs):
     converted = synthetic.path.with_name("converted.mzML.gz")
     index_gzip(str(synthetic.path), str(converted), **kwargs)
     return converted
+
+
+def replace_in_file(synthetic, old, new):
+    """Replace text that occurs once in the plain mzML file (without an index)."""
+    content = synthetic.path.read_bytes()
+    assert content.count(old.encode()) == 1
+    synthetic.path.write_bytes(content.replace(old.encode(), new.encode()))
 
 
 def known_bug(issue, raises):
@@ -180,17 +189,65 @@ def test_single_line_file_is_read_back_by_scan_number(tmp_path):
     assert native_id(spectrum) == THERMO_IDS[2]
 
 
-@known_bug("#509", raises=UnicodeDecodeError)
+@known_bug("#509", raises=UnicodeEncodeError)
 @pytest.mark.contract
 def test_file_with_non_ascii_text_is_read_back(tmp_path):
-    """The source file is called ``Kösters.raw``, in UTF-8 as the file declares."""
+    """The source file is called ``run–1.raw``, in UTF-8 as the file declares."""
     synthetic = write_mzml(tmp_path, mzml_index="absent")
-    renamed = synthetic.content.replace(b"synthetic.raw", "Kösters.raw".encode())
-    assert renamed != synthetic.content
-    synthetic.path.write_bytes(renamed)
+    replace_in_file(synthetic, "synthetic.raw", "run–1.raw")
     converted = convert(synthetic)
 
     with pymzml.run.Reader(converted) as reader:
         native_ids = [native_id(spectrum) for spectrum in reader]
 
     assert native_ids == THERMO_IDS
+
+
+@known_bug("#510", raises=ValueError)
+@pytest.mark.characterisation
+def test_scan_numbers_out_of_order_are_read_back(tmp_path):
+    """The scan numbers in the file are 2, 1, 3, 4, 5."""
+    synthetic = write_mzml(tmp_path, mzml_index="absent")
+    replace_in_file(synthetic, 'scan=1"', 'scan=first"')
+    replace_in_file(synthetic, 'scan=2"', 'scan=1"')
+    replace_in_file(synthetic, 'scan=first"', 'scan=2"')
+    converted = convert(synthetic)
+
+    with pymzml.run.Reader(converted) as reader:
+        spectrum = reader[1]
+
+    assert native_id(spectrum) == THERMO_IDS[0]
+    assert list(spectrum.mz) == PEAKS[1].mz
+
+
+def damage_second_member(path):
+    """Overwrite the checksum of the file's second gzip member (spectrum 1)."""
+    content = path.read_bytes()
+    rest = content
+    for _ in range(2):
+        member = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
+        member.decompress(rest)
+        rest = member.unused_data
+    end = len(content) - len(rest)
+    checksum = slice(end - 8, end - 4)
+    damaged = bytes(byte ^ 0xFF for byte in content[checksum])
+    path.write_bytes(content[: end - 8] + damaged + content[end - 4 :])
+
+
+@pytest.mark.contract
+def test_random_access_does_not_read_the_spectra_before(tmp_path):
+    """Spectrum 1 is damaged, so reading through the file fails; the index doesn't.
+
+    A reader that searched the file from the start would pass the other tests.
+    Spectrum 1 is padded so that opening the file doesn't reach the damage.
+    """
+    synthetic = write_mzml(tmp_path, mzml_index="absent")
+    first_tag = f'id="{THERMO_IDS[0]}" defaultArrayLength="3">\n'
+    replace_in_file(synthetic, first_tag, f"{first_tag}<!--{' ' * 2_000_000}-->\n")
+    converted = convert(synthetic)
+    damage_second_member(converted)
+
+    with pymzml.run.Reader(converted) as reader:
+        assert native_id(reader[5]) == THERMO_IDS[4]
+        with pytest.raises(gzip.BadGzipFile):
+            list(reader)

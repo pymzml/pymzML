@@ -154,6 +154,7 @@ new tests check that what it writes can be read.
 
 | Legacy test | Covered by |
 | --- | --- |
-| `test_write_gen_header_index`, `test_allocate_index_bytes`, `test_write_index` | `test_every_spectrum_is_read_back_by_scan_number`, which needs the header, the reserved space and the index to be right |
-| `test_write_gen_header_no_index`, `test_write_data`, `test_add_data` | `test_iteration_yields_every_spectrum_once_in_file_order[thermo]`, which decompresses every block with the standard library, checksums included |
+| `test_write_gen_header_index` | `test_random_access_does_not_read_the_spectra_before`, which needs the header that marks the file as indexed. The XFL and OS bytes are not covered; pymzML ignores them |
+| `test_allocate_index_bytes`, `test_write_index` | `test_every_spectrum_is_read_back_by_scan_number`, which needs the reserved space and the index to be right |
+| `test_write_gen_header_no_index`, `test_write_data`, `test_add_data` | `test_iteration_yields_every_spectrum_once_in_file_order[thermo]`, which decompresses every block with the standard library, checksums included. The XFL and OS bytes are not covered |
 | `test_init` | nothing: it only checks attributes set in the constructor |
