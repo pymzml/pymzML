@@ -7,14 +7,15 @@ pymzML reads with what was written.
 Every container is written (issue #444): plain, gzip, indexed gzip (GSGR index)
 and in-memory bytes, each optionally as a single-line document. The mzML index
 is present, absent or malformed (issue #445), and the native IDs follow one of
-:data:`NATIVE_ID_FORMATS` (issue #446). A file holds chromatograms, including a
-TIC, on request (issue #448). Every file has LF line endings. The other axes of
-the variant grid in issue #441 (GSGR index states, line endings) are added as
-tests need them.
+:data:`NATIVE_ID_FORMATS` (issue #446). The GSGR index of an indexed gzip file is
+valid or malformed (issue #449). A file holds chromatograms, including a TIC, on
+request (issue #448). Every file has LF line endings; the other line endings of
+the variant grid in issue #441 are added when tests need them.
 
 A deliberately broken file (a malformed mzML index, or custom native IDs) is
 labelled with ``SyntheticFile.schema_valid`` false and is exempt from schema
-validation.
+validation. A malformed GSGR index is labelled by ``SyntheticFile.gsgr_index``
+only: the mzML document in such a file is intact.
 """
 
 import base64
@@ -39,6 +40,14 @@ wrapper. ``"malformed"`` writes an index in which every offset is the first
 spectrum's, a silent failure some converters show (see the comment in
 ``StandardMzml._build_index``); the index still names every spectrum and
 chromatogram.
+"""
+
+GSGR_INDEX_STATES = ("valid", "malformed")
+"""Every GSGR index state :func:`write_mzml` writes (indexed gzip only).
+
+``"malformed"`` breaks the GSGR index the way ``"malformed"`` breaks the mzML
+index: it has the same entries as a valid one, but every offset is that of the first
+spectrum's block. The blocks themselves are intact.
 """
 
 
@@ -176,7 +185,8 @@ class SyntheticFile:
     ``path`` is ``None`` for the ``"bytes"`` container, which is never written
     to disk; ``content`` is the file's bytes as written, for every container.
     ``mzml_index`` is one of :data:`MZML_INDEX_STATES`, ``native_id_format``
-    one of :data:`NATIVE_ID_FORMATS`.
+    one of :data:`NATIVE_ID_FORMATS`. ``gsgr_index`` is one of
+    :data:`GSGR_INDEX_STATES`, and means something for ``"indexed_gzip"`` only.
     """
 
     path: Path | None
@@ -185,6 +195,7 @@ class SyntheticFile:
     mzml_index: str = "present"
     native_id_format: str = "thermo"
     chromatograms: tuple[SyntheticChromatogram, ...] = ()
+    gsgr_index: str = "valid"
 
     @property
     def schema_valid(self):
@@ -256,6 +267,7 @@ def write_mzml(
     native_id_format="thermo",
     spectrum_list_count=None,
     chromatograms=False,
+    gsgr_index="valid",
 ):
     """Write an mzML file into ``directory``.
 
@@ -274,6 +286,8 @@ def write_mzml(
             written; pass another number for a deliberately inconsistent file.
         chromatograms (bool): write a TIC and an SRM chromatogram after the
             spectra.
+        gsgr_index (str): one of :data:`GSGR_INDEX_STATES`. Only the
+            ``"indexed_gzip"`` container has a GSGR index to malform.
 
     Returns:
         SyntheticFile: the path written, the file's bytes, the spectra and the
@@ -283,6 +297,10 @@ def write_mzml(
         raise ValueError(f"unknown mzML index state: {mzml_index!r}")
     if native_id_format not in NATIVE_ID_FORMATS:
         raise ValueError(f"unknown native ID format: {native_id_format!r}")
+    if gsgr_index not in GSGR_INDEX_STATES:
+        raise ValueError(f"unknown GSGR index state: {gsgr_index!r}")
+    if gsgr_index == "malformed" and container != "indexed_gzip":
+        raise ValueError(f"container {container!r} has no GSGR index")
     id_format = NATIVE_ID_FORMATS[native_id_format]
     spectra = _spectra(id_format.native_ids)
     if spectrum_list_count is None:
@@ -308,6 +326,7 @@ def write_mzml(
             spectra,
             chromatogram_starts,
             written_chromatograms,
+            gsgr_index=gsgr_index,
         )
     elif container == "bytes":
         name, content = None, document
@@ -324,6 +343,7 @@ def write_mzml(
         mzml_index=mzml_index,
         native_id_format=native_id_format,
         chromatograms=written_chromatograms,
+        gsgr_index=gsgr_index,
     )
 
 
@@ -437,7 +457,12 @@ def _gsgr_identifier(native_id):
 
 
 def _indexed_gzip(
-    document, spectrum_starts, spectra, chromatogram_starts, chromatograms
+    document,
+    spectrum_starts,
+    spectra,
+    chromatogram_starts,
+    chromatograms,
+    gsgr_index="valid",
 ):
     """``document`` as an indexed gzip file in the GSGR format.
 
@@ -462,6 +487,9 @@ def _indexed_gzip(
       ``index_gzip`` doesn't widen them itself: with its default ``idx_len=8``
       a longer chromatogram ID breaks the index, so the caller has to pass the
       right ``idx_len``.
+
+    With ``gsgr_index="malformed"`` every offset in the index is that of the
+    first spectrum's block; everything else is the same.
 
     Standard gzip readers skip the comment, so the file also decompresses as
     an ordinary multi-member gzip file.
@@ -512,6 +540,9 @@ def _indexed_gzip(
         body = member_body(block)
         bodies.append(body)
         position += GZIP_HEADER_LENGTH + len(body)
+    if gsgr_index == "malformed":
+        _head, first_spectrum, *_ = offsets
+        offsets = [first_spectrum] * len(offsets)
     index = {i: o for i, o in zip(identifiers, offsets) if i is not None}
     comment = (
         b"FU\x01"

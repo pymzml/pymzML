@@ -139,3 +139,22 @@ Its file has chromatograms but no spectra, so `test_get_spectrum_method` and
 spectra is `None`. That is bug #502, so fixing it means updating that test.
 `test_chrom_count_chrom_file` reads the count of a file without spectra, which
 the generator does not write: not covered.
+
+## GSGR format (#449)
+
+New tests: `tests/journeys/gsgr_round_trip_test.py`, which converts generated
+files with `index_gzip` (which writes them with `GSGW`) and reads them back
+through `Reader`. The access, chromatogram and context manager journeys also run
+with a malformed GSGR index.
+
+### `file_io_indexed_gzip_writer_test.py`: can be deleted
+
+These tests check header bytes, private methods and attributes of `GSGW`. The
+new tests check that what it writes can be read.
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_write_gen_header_index` | `test_random_access_does_not_read_the_spectra_before`, which needs the header that marks the file as indexed. The XFL and OS bytes are not covered; pymzML ignores them |
+| `test_allocate_index_bytes`, `test_write_index` | `test_every_spectrum_is_read_back_by_scan_number`, which needs the reserved space and the index to be right |
+| `test_write_gen_header_no_index`, `test_write_data`, `test_add_data` | `test_iteration_yields_every_spectrum_once_in_file_order[thermo]`, which decompresses every block with the standard library, checksums included. The XFL and OS bytes are not covered |
+| `test_init` | nothing: it only checks attributes set in the constructor |

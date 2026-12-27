@@ -81,6 +81,8 @@ suites run side by side:
     for the containers plain, gzip, indexed gzip and in-memory bytes, with the
     mzML index present, absent or malformed) and checks its own output against
     the mzML 1.1 schema (``lxml``, a test-only dependency).
+    ``gsgr_index="malformed"`` breaks the GSGR index of an indexed gzip file;
+    the mzML document in it stays valid.
     ``native_id_format=`` picks one of the native ID formats in
     ``NATIVE_ID_FORMATS`` (Thermo with one or two controllers, WIFF, Bruker
     TDF, Waters, scan number only, ``index=`` for peak lists, and custom). A
@@ -99,6 +101,10 @@ suites run side by side:
     exactly one of the markers ``contract`` or ``characterisation``; a test
     with neither or both stops the run. The file variants and the handling of
     known failures are shared by the journey modules, in ``variants.py``.
+    ``gsgr_round_trip_test.py`` reads files that pymzML's own writer
+    (``index_gzip``) converted, instead of the generator's indexed gzip files.
+    It marks its known failures itself, with the exception each one raises,
+    because they depend on the file converted and not on the variants.
   * ``tests/unit/`` checks decoding and metadata against independent sources
     of truth: the MS-Numpress reference vectors, and what OpenMS reads from the
     files in ``tests/data``.
@@ -167,8 +173,8 @@ A test that cannot fail must never be merged. Reviewers check every new test for
   that turns a crash into a skip).
 * Only the public API (``Reader``, ``Spectrum``, ``Chromatogram``), no private
   methods or attributes. The agreed exceptions: MS-Numpress codec tests against
-  the reference vectors, the check of the bundled OBO files, and the test
-  suite's own synthetic file generator. Tests read the full native ID from
+  the reference vectors, the check of the bundled OBO files, ``index_gzip`` to
+  write the files for the GSGR round trip, and the test suite's own synthetic file generator. Tests read the full native ID from
   ``element.get("id")`` of a ``Spectrum`` or ``Chromatogram``, because neither
   has an accessor for it (``Spectrum.ID`` is only the scan number).
 * Writes only to temporary directories (``tmp_path``), never into the source tree.

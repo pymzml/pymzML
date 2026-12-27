@@ -18,7 +18,7 @@ import pytest
 
 import pymzml
 from generator.expected_native_ids import NATIVE_IDS
-from generator.mzml import MZML_INDEX_STATES, write_mzml
+from generator.mzml import GSGR_INDEX_STATES, MZML_INDEX_STATES, write_mzml
 
 
 def native_id(item):
@@ -41,20 +41,29 @@ class Variant(NamedTuple):
     single_line: bool
     mzml_index: str
     native_id_format: str
+    gsgr_index: str
 
 
-# Variant id -> variant. A file with an mzML index and Thermo native IDs from
-# one controller keeps the container's id; the others add a suffix for each
-# difference, e.g. "gzip-index_absent-wiff".
+def _gsgr_index_states(container):
+    """Only indexed gzip files have a GSGR index that can be malformed."""
+    return GSGR_INDEX_STATES if container == "indexed_gzip" else ("valid",)
+
+
+# Variant id -> variant. A file with an mzML index, a valid GSGR index and Thermo
+# native IDs from one controller keeps the container's id; the others add a
+# suffix for each difference, e.g. "gzip-index_absent-wiff" or
+# "indexed_gzip-gsgr_malformed".
 VARIANTS = {
     container_id
+    + ("" if gsgr_index == "valid" else f"-gsgr_{gsgr_index}")
     + ("" if mzml_index == "present" else f"-index_{mzml_index}")
     + ("" if native_id_format == "thermo" else f"-{native_id_format}"): Variant(
-        container, single_line, mzml_index, native_id_format
+        container, single_line, mzml_index, native_id_format, gsgr_index
     )
     for native_id_format in NATIVE_IDS
     for mzml_index in MZML_INDEX_STATES
     for container_id, (container, single_line) in CONTAINER_VARIANTS.items()
+    for gsgr_index in _gsgr_index_states(container)
 }
 # Every container and index state, for journeys the native ID format doesn't matter to.
 THERMO_VARIANTS = [
@@ -69,9 +78,9 @@ def open_reader(synthetic, source=None, **kwargs):
 
     Without an mzML index the user asks for a built offset table
     (``build_index_from_scratch=True``). A malformed index looks like any
-    other, so that file is opened with the default arguments. Pass
-    ``source`` to keep hold of what is opened (default: ``synthetic.source()``);
-    ``kwargs`` are passed on to ``Reader``.
+    other, so that file is opened with the default arguments, and so is one with a
+    malformed GSGR index. Pass ``source`` to keep hold of what is opened (default:
+    ``synthetic.source()``); ``kwargs`` are passed on to ``Reader``.
     """
     return pymzml.run.Reader(
         synthetic.source() if source is None else source,
@@ -101,6 +110,13 @@ BYTES_FAILURES = {
 # iteration ends, or a spectrum or chromatogram other than the TIC is accessed.
 BYTES_OPENING_FAILURES = {
     variant_id: issue for variant_id, issue in BYTES_FAILURES.items() if issue != "#487"
+}
+# Access through a malformed GSGR index returns the first spectrum or fails to
+# decompress (#505). Iteration doesn't use the index.
+GSGR_INDEX_FAILURES = {
+    variant_id: "#505"
+    for variant_id, variant in VARIANTS.items()
+    if variant.gsgr_index == "malformed"
 }
 
 
