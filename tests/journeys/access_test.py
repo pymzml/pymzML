@@ -54,11 +54,6 @@ VARIANTS = {
 # Known bugs, by variant. Single-line bytes fail as soon as the reader opens
 # them (#370), before any of the other bugs is reached.
 BYTES_FAILURES = {"bytes": "#487", "bytes_single_line": "#370"}
-NATIVE_ID_ACCESS_FAILURES = {
-    "gzip": "#486",
-    "indexed_gzip": "#486",
-    **BYTES_FAILURES,
-}
 
 
 @pytest.fixture(params=list(VARIANTS))
@@ -84,7 +79,7 @@ def test_iteration_yields_every_spectrum_once_in_file_order(synthetic):
     assert native_ids == NATIVE_IDS
 
 
-@pytest.mark.known_failures(NATIVE_ID_ACCESS_FAILURES)
+@pytest.mark.known_failures(BYTES_FAILURES)
 @pytest.mark.contract
 @pytest.mark.parametrize("requested", [NATIVE_IDS[0], NATIVE_IDS[2], NATIVE_IDS[4]])
 def test_access_by_native_id_returns_that_spectrum(synthetic, requested):
@@ -108,7 +103,7 @@ def test_integer_key_is_the_scan_number(synthetic, scan_number, expected_native_
     assert native_id(spectrum) == expected_native_id
 
 
-@pytest.mark.known_failures(NATIVE_ID_ACCESS_FAILURES)
+@pytest.mark.known_failures(BYTES_FAILURES)
 @pytest.mark.contract
 def test_iteration_after_access_by_native_id_yields_every_spectrum(synthetic):
     with pymzml.run.Reader(synthetic.source()) as reader:
@@ -133,7 +128,7 @@ def test_iteration_after_access_by_scan_number_yields_every_spectrum(synthetic):
     assert native_ids == NATIVE_IDS
 
 
-@pytest.mark.known_failures(NATIVE_ID_ACCESS_FAILURES)
+@pytest.mark.known_failures(BYTES_FAILURES)
 @pytest.mark.contract
 def test_random_access_during_iteration_does_not_disturb_it(synthetic):
     with pymzml.run.Reader(synthetic.source()) as reader:
@@ -143,3 +138,27 @@ def test_random_access_during_iteration_does_not_disturb_it(synthetic):
         rest = [native_id(spectrum) for spectrum in iterator]
 
     assert [first, *rest] == NATIVE_IDS
+
+
+@pytest.mark.characterisation
+@pytest.mark.parametrize(
+    ("container", "expected_error"),
+    [("gzip", StopIteration), ("indexed_gzip", KeyError)],
+)
+@pytest.mark.parametrize(
+    "requested",
+    [
+        "controllerType=0 controllerNumber=2 scan=2",
+        "controllerType=0 controllerNumber=1 scan=99",
+        "nonexistent",
+    ],
+)
+def test_missing_or_mismatched_native_id_raises_for_gzip(
+    tmp_path, container, expected_error, requested
+):
+    """A native ID that shares only a scan number or is absent must not match."""
+    file = write_mzml(tmp_path, container=container)
+    with pymzml.run.Reader(file.source()) as reader:
+        with pytest.raises(expected_error):
+            reader[requested]
+        assert [native_id(spectrum) for spectrum in reader] == NATIVE_IDS
