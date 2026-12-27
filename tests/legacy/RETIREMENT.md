@@ -85,3 +85,21 @@ metadata of `example.mzML`, `mini.chrom.mzML` and `mini_numpress.chrom.mzML`
 | `test_all_chromatograms` | `test_chromatogram_type`, `test_chromatogram_precursor_and_product`, `test_chromatogram_time_array`, `test_chromatogram_intensity_array` |
 | `test_polarity` | nothing yet: OpenMS reports no chromatogram polarity, and none of the files has one |
 | `test_get_chromatogram_properties` | nothing yet |
+
+## Access journeys over mzML index states (#445)
+
+The journeys in `tests/journeys/access_test.py` also run on files without an
+mzML index (opened with `build_index_from_scratch=True`) and with a malformed
+one, in every container. `tests/journeys/spectrum_count_test.py` records that
+`get_spectrum_count()` returns the header count.
+
+`tests/data/example.mzML` and its copies (`.gz`, `.idx.gz` and `bla.idx.gz`)
+now declare 11 spectra (was 2918), the number they hold; `test_get_spec_count`
+was updated to match, and the OpenMS expected values were regenerated (only
+their checksum changed).
+
+### `main_reader_test.py`: keep (other tests not mapped yet)
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_get_spec_count` | `test_spectrum_count_is_the_count_declared_in_the_header`, which tells the header count from the spectra in the file |

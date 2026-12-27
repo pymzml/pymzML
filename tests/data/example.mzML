@@ -64,7 +64,7 @@
       </dataProcessing>
     </dataProcessingList>
     <run id="exp105-01-ds5562-Pos" defaultInstrumentConfigurationRef="IC1" startTimeStamp="2013-09-10T10:31:08Z" defaultSourceFileRef="RAW1">
-      <spectrumList count="2918" defaultDataProcessingRef="pwiz_Reader_Thermo_conversion">
+      <spectrumList count="11" defaultDataProcessingRef="pwiz_Reader_Thermo_conversion">
         <spectrum index="0" id="controllerType=0 controllerNumber=1 scan=1" defaultArrayLength="917">
           <cvParam cvRef="MS" accession="MS:1000579" name="MS1 spectrum" value=""/>
           <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="1"/>
@@ -529,21 +529,21 @@
   </mzML>
   <indexList count="2">
     <index name="spectrum">
-      <offset idRef="controllerType=0 controllerNumber=1 scan=1">4026</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=2">16851</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=3">29873</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=4">45699</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=5">60404</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=6">75194</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=7">89360</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=8">103569</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=9">118117</offset>
-      <offset idRef="controllerType=0 controllerNumber=1 scan=10">132417</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=1">4024</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=2">16849</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=3">29871</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=4">45697</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=5">60402</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=6">75192</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=7">89358</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=8">103567</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=9">118115</offset>
+      <offset idRef="controllerType=0 controllerNumber=1 scan=10">132415</offset>
     </index>
     <index name="chromatogram">
-      <offset idRef="TIC" info="just any number since not existent, ja">132417</offset>
+      <offset idRef="TIC" info="just any number since not existent, ja">132415</offset>
     </index>
   </indexList>
-  <indexListOffset>210679</indexListOffset>
+  <indexListOffset>210677</indexListOffset>
   <fileChecksum>MZMLDemoFile</fileChecksum>
 </indexedmzML>

@@ -69,19 +69,23 @@ suites run side by side:
 * ``tests/legacy/`` holds the previous test suite. It is **frozen**: it keeps
   running until the new suite covers its behaviour, and then it is retired test
   by test. **Do not add new tests to it.** The only edits made to it are path
-  fixes needed after moving it there; it still writes into ``tests/data``,
-  which new tests must not do.
+  fixes needed after moving it there and expected values that follow a
+  corrected file in ``tests/data`` (#445); it still writes into
+  ``tests/data``, which new tests must not do.
 * New tests go into the other folders under ``tests/`` and are written as plain
   pytest functions (no ``unittest.TestCase`` classes). Give each new folder an
   ``__init__.py`` so its module names can't clash with legacy modules.
 
   * ``tests/generator/`` writes synthetic mzML files with known contents into a
-    temporary directory (``write_mzml(tmp_path, container=...)``, for the
-    containers plain, gzip, indexed gzip and in-memory bytes) and checks its
-    own output against the mzML 1.1 schema (``lxml``, a test-only dependency).
-    Open the result with ``Reader(synthetic.source())``, which is the path or,
-    for bytes, a new ``io.BytesIO``. Prefer a generated file to a new file in
-    ``tests/data``.
+    temporary directory (``write_mzml(tmp_path, container=..., mzml_index=...)``,
+    for the containers plain, gzip, indexed gzip and in-memory bytes, with the
+    mzML index present, absent or malformed) and checks its own output against
+    the mzML 1.1 schema (``lxml``, a test-only dependency). Deliberately broken
+    files (a malformed mzML index) are labelled ``synthetic.schema_valid ==
+    False``; the schema tests don't validate them. ``spectrum_list_count=`` writes
+    a header count that differs from the spectra in the file. Open the result
+    with ``Reader(synthetic.source())``, which is the path or, for bytes, a new
+    ``io.BytesIO``. Prefer a generated file to a new file in ``tests/data``.
   * ``tests/journeys/`` reads those files through the public API (``Reader``,
     ``Spectrum``, ``Chromatogram``). Every access asserts that the returned
     spectrum has the native ID that was asked for. Each journey test carries
@@ -114,7 +118,10 @@ Markers are registered and described in ``tests/conftest.py`` (``pytest
 * ``known_failures({variant: "#issue"})``: a journey fails on these file
   variants because of a known bug. The journeys turn each entry into
   ``xfail(strict=True, reason="#issue")``, so a fix makes the run fail until
-  the entry is removed. Every entry needs a GitHub issue.
+  the entry is removed. Every entry needs a GitHub issue. Keyword arguments
+  restrict the entries to some parameter values, e.g.
+  ``known_failures({...}, scan_number=(3, 5))`` when the first scan number
+  still works; a test can carry several of these markers.
 
 Select or exclude them with ``-m``, e.g. ``pytest -m "not corpus and not bench"``.
 

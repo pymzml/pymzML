@@ -459,10 +459,15 @@ class Reader(object):
 
     def get_spectrum_count(self):
         """
-        Number of spectra in file.
+        Number of spectra the file declares in its header.
+
+        This is the ``count`` attribute of the file's ``<spectrumList>``
+        element, read when the reader is opened. The spectra are not counted,
+        so if the header is wrong, so is this number.
 
         Returns:
-            spectrum count (int): Number of spectra in file.
+            spectrum count (int or None): the declared count, or None if the
+            file declares none.
         """
         return self.info["spectrum_count"]
 

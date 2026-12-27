@@ -23,6 +23,11 @@ def indexed_mzml_schema():
     return etree.XMLSchema(etree.parse(SCHEMA_DIR / "mzML1.1.2_idx.xsd"))
 
 
+@pytest.fixture(scope="module")
+def mzml_schema():
+    return etree.XMLSchema(etree.parse(SCHEMA_DIR / "mzML1.1.0.xsd"))
+
+
 # How to get the mzML document back out of each container, without pymzML.
 UNPACK = {
     "plain": bytes,
@@ -46,6 +51,21 @@ def test_container_holds_valid_indexed_mzml(
     document = etree.fromstring(UNPACK[container](synthetic.content))
 
     assert indexed_mzml_schema.validate(document), indexed_mzml_schema.error_log
+
+
+@pytest.mark.parametrize("single_line", [False, True], ids=["lines", "single_line"])
+@pytest.mark.parametrize("container", CONTAINERS)
+def test_container_without_index_holds_valid_unindexed_mzml(
+    tmp_path, mzml_schema, container, single_line
+):
+    synthetic = write_mzml(
+        tmp_path, container=container, single_line=single_line, mzml_index="absent"
+    )
+
+    document = etree.fromstring(UNPACK[container](synthetic.content))
+
+    assert document.tag == "{http://psi.hupo.org/ms/mzml}mzML"
+    assert mzml_schema.validate(document), mzml_schema.error_log
 
 
 @pytest.mark.parametrize(
