@@ -1,14 +1,14 @@
 """Synthetic mzML files with known contents, for tests.
 
 :func:`write_mzml` writes an mzML file for one file variant and returns, next
-to its path, the spectra it contains, so a test can compare what pymzML reads
+to its path, the spectra and chromatograms it contains, so a test can compare what pymzML reads
 with what was written.
 
 Every container is written (issue #444): plain, gzip, indexed gzip (GSGR
 index) and in-memory bytes, each optionally as a single-line document. The
 mzML index is present, absent or malformed (issue #445), and the native IDs
-follow one of :data:`NATIVE_ID_FORMATS` (issue #446). Every file has LF line
-endings. The other axes of the variant grid in issue #441 (GSGR index states,
+follow one of :data:`NATIVE_ID_FORMATS` (issue #446). A file holds chromatograms,
+including a TIC, on request (issue #448). Every file has LF line endings. The other axes of the variant grid in issue #441 (GSGR index states,
 line endings) are added as tests need them.
 
 A deliberately broken file (a malformed mzML index, or custom native IDs) is
@@ -36,7 +36,8 @@ MZML_INDEX_STATES = ("present", "absent", "malformed")
 ``"absent"`` writes a plain ``mzML`` document without the ``indexedmzML``
 wrapper. ``"malformed"`` writes an index in which every offset is the first
 spectrum's, a silent failure some converters show (see the comment in
-``StandardMzml._build_index``); the index still names every spectrum.
+``StandardMzml._build_index``); the index still names every spectrum and
+chromatogram.
 """
 
 
@@ -155,8 +156,21 @@ class SyntheticSpectrum:
 
 
 @dataclass(frozen=True)
+class SyntheticChromatogram:
+    """A chromatogram as the generator wrote it. Times are in minutes.
+
+    ``type_term`` is the PSI-MS accession and name of the chromatogram type.
+    """
+
+    native_id: str
+    type_term: tuple[str, str]
+    time: tuple[float, ...]
+    intensity: tuple[float, ...]
+
+
+@dataclass(frozen=True)
 class SyntheticFile:
-    """A generated file and the spectra in it, in file order.
+    """A generated file and the spectra and chromatograms in it, in file order.
 
     ``path`` is ``None`` for the ``"bytes"`` container, which is never written
     to disk; ``content`` is the file's bytes as written, for every container.
@@ -169,6 +183,7 @@ class SyntheticFile:
     spectra: tuple[SyntheticSpectrum, ...]
     mzml_index: str = "present"
     native_id_format: str = "thermo"
+    chromatograms: tuple[SyntheticChromatogram, ...] = ()
 
     @property
     def schema_valid(self):
@@ -210,6 +225,28 @@ def _spectra(native_ids):
     return tuple(spectra)
 
 
+def _chromatograms(spectra):
+    """The TIC of ``spectra``, and an SRM chromatogram named as msconvert does.
+
+    The two differ in length and values, so a test can tell from the arrays
+    alone which chromatogram it got.
+    """
+    return (
+        SyntheticChromatogram(
+            native_id="TIC",
+            type_term=("MS:1000235", "total ion current chromatogram"),
+            time=tuple(0.5 * number for number in range(1, len(spectra) + 1)),
+            intensity=tuple(sum(spectrum.intensity) for spectrum in spectra),
+        ),
+        SyntheticChromatogram(
+            native_id="SRM SIC 500.25,200.5",
+            type_term=("MS:1001473", "selected reaction monitoring chromatogram"),
+            time=(0.25, 0.75, 1.25),
+            intensity=(7.0, 70.0, 14.0),
+        ),
+    )
+
+
 def write_mzml(
     directory,
     container="plain",
@@ -217,6 +254,7 @@ def write_mzml(
     mzml_index="present",
     native_id_format="thermo",
     spectrum_list_count=None,
+    chromatograms=False,
 ):
     """Write an mzML file into ``directory``.
 
@@ -233,9 +271,12 @@ def write_mzml(
         spectrum_list_count (int or None): the spectrum count declared in the header
             (``<spectrumList count>``). Defaults to the number of spectra
             written; pass another number for a deliberately inconsistent file.
+        chromatograms (bool): write a TIC and an SRM chromatogram after the
+            spectra.
 
     Returns:
-        SyntheticFile: the path written, the file's bytes and the spectra.
+        SyntheticFile: the path written, the file's bytes, the spectra and the
+            chromatograms.
     """
     if mzml_index not in MZML_INDEX_STATES:
         raise ValueError(f"unknown mzML index state: {mzml_index!r}")
@@ -245,8 +286,10 @@ def write_mzml(
     spectra = _spectra(id_format.native_ids)
     if spectrum_list_count is None:
         spectrum_list_count = len(spectra)
-    document, spectrum_starts = _mzml_document(
+    written_chromatograms = _chromatograms(spectra) if chromatograms else ()
+    document, spectrum_starts, chromatogram_starts = _mzml_document(
         spectra,
+        written_chromatograms,
         spectrum_list_count,
         source_file_params=_source_file_params(id_format),
         single_line=single_line,
@@ -258,7 +301,13 @@ def write_mzml(
         name, content = "synthetic.mzML.gz", gzip.compress(document, mtime=0)
     elif container == "indexed_gzip":
         name = "synthetic.mzML.gz"
-        content = _indexed_gzip(document, spectrum_starts, spectra)
+        content = _indexed_gzip(
+            document,
+            spectrum_starts,
+            spectra,
+            chromatogram_starts,
+            written_chromatograms,
+        )
     elif container == "bytes":
         name, content = None, document
     else:
@@ -273,6 +322,7 @@ def write_mzml(
         spectra=spectra,
         mzml_index=mzml_index,
         native_id_format=native_id_format,
+        chromatograms=written_chromatograms,
     )
 
 
@@ -287,22 +337,23 @@ def _source_file_params(id_format):
 
 def _mzml_document(
     spectra,
+    chromatograms,
     spectrum_list_count,
     source_file_params,
     single_line=False,
     mzml_index="present",
 ):
-    """The mzML document, and the byte offset of each spectrum in it.
+    """The mzML document, and the byte offsets of its spectra and chromatograms.
 
-    With ``single_line``, every line break and the indentation after it are
-    left out, so the whole document is one line (as some converters write it,
+    With ``single_line``, every line break and all indentation are left
+    out, so the whole document is one line (as some converters write it,
     issue #370). Offsets and checksum are computed on the bytes as written.
     Without an mzML index (``mzml_index="absent"``) the root element is
     ``mzML``; otherwise it is ``indexedmzML``, followed by the index.
     """
 
     def layout(text):
-        return re.sub(r"\n *", "", text) if single_line else text
+        return re.sub(r"^ +|\n *", "", text) if single_line else text
 
     indexed = mzml_index != "absent"
     header = _HEADER if indexed else _UNINDEXED_HEADER
@@ -315,28 +366,51 @@ def _mzml_document(
             source_file_params=source_file_params,
         )
     ).encode("utf-8")
-    offsets = []
-    for position, spectrum in enumerate(spectra):
-        document += indent.encode("utf-8")
-        offsets.append((spectrum.native_id, len(document)))
-        document += layout(_spectrum_xml(position, spectrum)).encode("utf-8")
-    spectrum_starts = [offset for _, offset in offsets]
+
+    def append_elements(elements, element_xml):
+        """Add the elements to the document; return where each one starts."""
+        nonlocal document
+        starts = []
+        for position, element in enumerate(elements):
+            document += indent.encode("utf-8")
+            starts.append(len(document))
+            document += layout(element_xml(position, element)).encode("utf-8")
+        return starts
+
+    spectrum_starts = append_elements(spectra, _spectrum_xml)
+    document += layout(_SPECTRUM_LIST_END).encode("utf-8")
+    chromatogram_starts = []
+    if chromatograms:
+        list_start = _CHROMATOGRAM_LIST_START.format(count=len(chromatograms))
+        document += layout(list_start).encode("utf-8")
+        chromatogram_starts = append_elements(chromatograms, _chromatogram_xml)
+        document += layout(_CHROMATOGRAM_LIST_END).encode("utf-8")
     if not indexed:
         document += layout(_FOOTER).encode("utf-8")
-        return document, spectrum_starts
+        return document, spectrum_starts, chromatogram_starts
     document += layout(_FOOTER + "  ").encode("utf-8")
 
-    if mzml_index == "malformed":
-        offsets = [(native_id, spectrum_starts[0]) for native_id, _ in offsets]
+    def index_xml(name, elements, starts):
+        if mzml_index == "malformed":
+            starts = [spectrum_starts[0]] * len(starts)
+        return [
+            f'    <index name="{name}">\n',
+            *(
+                f'      <offset idRef="{element.native_id}">{start}</offset>\n'
+                for element, start in zip(elements, starts, strict=True)
+            ),
+            "    </index>\n",
+        ]
+
     index_list_offset = len(document)
     index = [
-        '<indexList count="1">\n',
-        '    <index name="spectrum">\n',
+        f'<indexList count="{2 if chromatograms else 1}">\n',
+        *index_xml("spectrum", spectra, spectrum_starts),
         *(
-            f'      <offset idRef="{native_id}">{offset}</offset>\n'
-            for native_id, offset in offsets
+            index_xml("chromatogram", chromatograms, chromatogram_starts)
+            if chromatograms
+            else []
         ),
-        "    </index>\n",
         "  </indexList>\n",
         f"  <indexListOffset>{index_list_offset}</indexListOffset>\n",
         "  <fileChecksum>",
@@ -345,11 +419,11 @@ def _mzml_document(
     # SHA-1 from the start of the file to the end of the fileChecksum open tag.
     checksum = hashlib.sha1(document).hexdigest()
     document += layout(f"{checksum}</fileChecksum>\n</indexedmzML>\n").encode("utf-8")
-    return document, spectrum_starts
+    return document, spectrum_starts, chromatogram_starts
 
 
 GSGR_WIDTH = 8
-"""Characters per GSGR identifier and per offset, as ``index_gzip`` writes."""
+"""Characters per GSGR identifier and per offset, ``index_gzip``'s default."""
 
 GZIP_HEADER_LENGTH = 10
 """Bytes in a gzip member header without optional fields (RFC 1952)."""
@@ -361,7 +435,9 @@ def _gsgr_identifier(native_id):
     return match.group(1) if match else None
 
 
-def _indexed_gzip(document, spectrum_starts, spectra):
+def _indexed_gzip(
+    document, spectrum_starts, spectra, chromatogram_starts, chromatograms
+):
     """``document`` as an indexed gzip file in the GSGR format.
 
     Laid out as ``pymzml.utils.utils.index_gzip`` lays out a converted mzML
@@ -370,7 +446,9 @@ def _indexed_gzip(document, spectrum_starts, spectra):
 
     - one gzip member per block: ``Head`` (everything before the first
       spectrum), one per spectrum, keyed by its scan number, and ``junk``
-      (everything after the last spectrum);
+      (everything after the last spectrum). In a file with chromatograms,
+      ``junk`` ends where the first one starts; then come one member per
+      chromatogram, keyed by its ID, and ``tail`` (everything after the last);
     - when a scan number repeats, the index keeps only the last spectrum with
       it, as ``index_gzip`` does;
     - a spectrum whose native ID has no number at the end gets a block but no
@@ -378,19 +456,29 @@ def _indexed_gzip(document, spectrum_starts, spectra):
     - the first member's header carries the index in its comment field
       (FCOMMENT set): ``FU\x01``, the identifier and offset widths, then
       each identifier and the file offset of its block's deflate data,
-      right-aligned and padded with ``\xac``, ended by ``\x00``.
+      right-aligned and padded with ``\xac``, ended by ``\x00``. Both widths
+      grow with the longest identifier, as with ``index_gzip(idx_len=...)``.
 
     Standard gzip readers skip the comment, so the file also decompresses as
     an ordinary multi-member gzip file.
     """
-    closing_tag = b"</spectrum>"
-    spectrum_end = document.index(closing_tag, spectrum_starts[-1]) + len(closing_tag)
-    boundaries = [0, *spectrum_starts, spectrum_end, len(document)]
+
+    def element_end(start, tag):
+        closing_tag = f"</{tag}>".encode()
+        return document.index(closing_tag, start) + len(closing_tag)
+
+    boundaries = [0, *spectrum_starts, element_end(spectrum_starts[-1], "spectrum")]
     identifiers = [
         "Head",
         *(_gsgr_identifier(spectrum.native_id) for spectrum in spectra),
         "junk",
     ]
+    if chromatograms:
+        boundaries += chromatogram_starts
+        boundaries.append(element_end(chromatogram_starts[-1], "chromatogram"))
+        identifiers += [chromatogram.native_id for chromatogram in chromatograms]
+        identifiers.append("tail")
+    boundaries.append(len(document))
     blocks = [document[start:end] for start, end in itertools.pairwise(boundaries)]
 
     def header(comment=b""):
@@ -404,13 +492,14 @@ def _indexed_gzip(document, spectrum_starts, spectra):
         return deflated + struct.pack("<LL", zlib.crc32(block), len(block))
 
     def pad(value):
-        return str(value).rjust(GSGR_WIDTH, "\xac").encode("latin-1")
+        return str(value).rjust(width, "\xac").encode("latin-1")
 
     # The comment's length doesn't depend on the offset values (fixed width),
     # so the first member's header length is known before the offsets are:
     # magic bytes and version (3), the two widths (2), the entries, b"\x00".
     indexed = {identifier for identifier in identifiers if identifier is not None}
-    comment_length = 3 + 2 + len(indexed) * 2 * GSGR_WIDTH + 1
+    width = max(GSGR_WIDTH, *map(len, indexed))
+    comment_length = 3 + 2 + len(indexed) * 2 * width + 1
     position = GZIP_HEADER_LENGTH + comment_length
     offsets = []
     bodies = []
@@ -422,7 +511,7 @@ def _indexed_gzip(document, spectrum_starts, spectra):
     index = {i: o for i, o in zip(identifiers, offsets) if i is not None}
     comment = (
         b"FU\x01"
-        + bytes([GSGR_WIDTH, GSGR_WIDTH])
+        + bytes([width, width])
         + b"".join(pad(i) + pad(o) for i, o in index.items())
         + b"\x00"
     )
@@ -477,6 +566,29 @@ def _spectrum_xml(position, spectrum):
     )
 
 
+def _chromatogram_xml(position, chromatogram):
+    accession, name = chromatogram.type_term
+    time_array = _binary_data_array(
+        chromatogram.time,
+        '<cvParam cvRef="MS" accession="MS:1000595" name="time array"'
+        ' unitCvRef="UO" unitAccession="UO:0000031" unitName="minute"/>',
+    )
+    intensity_array = _binary_data_array(
+        chromatogram.intensity,
+        '<cvParam cvRef="MS" accession="MS:1000515" name="intensity array"'
+        ' unitCvRef="MS" unitAccession="MS:1000131" unitName="number of counts"/>',
+    )
+    return (
+        f'<chromatogram index="{position}" id="{chromatogram.native_id}"'
+        f' defaultArrayLength="{len(chromatogram.time)}">\n'
+        f'        <cvParam cvRef="MS" accession="{accession}" name="{name}"/>\n'
+        '        <binaryDataArrayList count="2">\n'
+        f"{time_array}{intensity_array}"
+        "        </binaryDataArrayList>\n"
+        "      </chromatogram>\n"
+    )
+
+
 _HEADER = """\
 <?xml version="1.0" encoding="utf-8"?>
 <indexedmzML xmlns="http://psi.hupo.org/ms/mzml">
@@ -524,8 +636,15 @@ _UNINDEXED_HEADER = _HEADER.replace(
 )
 assert _UNINDEXED_HEADER != _HEADER
 
+_SPECTRUM_LIST_END = "      </spectrumList>\n"
+
+_CHROMATOGRAM_LIST_START = (
+    '      <chromatogramList count="{count}" defaultDataProcessingRef="generation">\n'
+)
+
+_CHROMATOGRAM_LIST_END = "      </chromatogramList>\n"
+
 _FOOTER = """\
-      </spectrumList>
     </run>
   </mzML>
 """

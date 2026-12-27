@@ -7,7 +7,6 @@ accepts.
 
 import gzip
 import zlib
-from pathlib import Path
 
 import pytest
 from lxml import etree
@@ -15,18 +14,7 @@ from lxml import etree
 from generator.expected_native_ids import NATIVE_IDS
 from generator.mzml import CONTAINERS, NATIVE_ID_FORMATS, write_mzml
 
-SCHEMA_DIR = Path(__file__).parent / "schema"
 MZML_NS = {"mzml": "http://psi.hupo.org/ms/mzml"}
-
-
-@pytest.fixture(scope="module")
-def indexed_mzml_schema():
-    return etree.XMLSchema(etree.parse(SCHEMA_DIR / "mzML1.1.2_idx.xsd"))
-
-
-@pytest.fixture(scope="module")
-def mzml_schema():
-    return etree.XMLSchema(etree.parse(SCHEMA_DIR / "mzML1.1.0.xsd"))
 
 
 # How to get the mzML document back out of each container, without pymzML.
@@ -84,7 +72,7 @@ def test_file_container_is_written_under_its_name(tmp_path, container, file_name
     assert synthetic.path.read_bytes() == synthetic.content
 
 
-def _gsgr_index(content):
+def gsgr_index(content):
     """Read the GSGR index from the gzip comment field, as GSGW writes it.
 
     Layout (pymzml/utils/GSGW.py): FLG has FCOMMENT (0x10) set; the comment
@@ -110,7 +98,7 @@ def _gsgr_index(content):
 def test_gsgr_index_lists_every_scan_number_in_file_order(tmp_path):
     synthetic = write_mzml(tmp_path, container="indexed_gzip")
 
-    index = _gsgr_index(synthetic.path.read_bytes())
+    index = gsgr_index(synthetic.path.read_bytes())
 
     assert [key for key in index if key.isdigit()] == ["1", "2", "3", "4", "5"]
 
@@ -120,7 +108,7 @@ def test_gsgr_index_lists_every_scan_number_in_file_order(tmp_path):
 def test_gsgr_offset_starts_the_spectrum_it_names(tmp_path, scan_number, single_line):
     synthetic = write_mzml(tmp_path, container="indexed_gzip", single_line=single_line)
     content = synthetic.path.read_bytes()
-    offset = _gsgr_index(content)[str(scan_number)]
+    offset = gsgr_index(content)[str(scan_number)]
 
     # Each indexed block is its own raw deflate stream starting at the offset.
     block = zlib.decompressobj(-zlib.MAX_WBITS).decompress(content[offset:])
@@ -171,7 +159,7 @@ def test_gsgr_index_keeps_the_last_spectrum_with_each_number(
     )
 
     named = {}
-    for key, offset in _gsgr_index(synthetic.content).items():
+    for key, offset in gsgr_index(synthetic.content).items():
         if key.isdigit():
             block = zlib.decompressobj(-zlib.MAX_WBITS).decompress(
                 synthetic.content[offset:]

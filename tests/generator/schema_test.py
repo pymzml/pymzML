@@ -5,21 +5,13 @@ repository (see ``schema/README.md``), so this checks the generator against
 the format's specification, not against pymzML.
 """
 
-from pathlib import Path
-
 import pytest
 from lxml import etree
 
 from generator.expected_native_ids import NATIVE_IDS
 from generator.mzml import NATIVE_ID_FORMATS, write_mzml
 
-SCHEMA_DIR = Path(__file__).parent / "schema"
 MZML_NS = {"mzml": "http://psi.hupo.org/ms/mzml"}
-
-
-@pytest.fixture(scope="module")
-def indexed_mzml_schema():
-    return etree.XMLSchema(etree.parse(SCHEMA_DIR / "mzML1.1.2_idx.xsd"))
 
 
 def test_default_file_is_valid_indexed_mzml(tmp_path, indexed_mzml_schema):

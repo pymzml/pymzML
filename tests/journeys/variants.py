@@ -1,0 +1,130 @@
+"""File variants shared by the journey tests, and their known failures.
+
+A journey that fails on some variants because of a known bug lists them with
+``@pytest.mark.known_failures({variant: "#issue"})``; the ``synthetic``
+fixture of its module calls :func:`write_variant`, which marks the test
+``xfail(strict=True)`` on those variants, so a fix turns the run red until the
+entry is removed. Keyword arguments restrict an entry to some parameter values,
+e.g. ``position=(2, 4)``; a test can carry several such markers.
+
+pymzML has no accessor for the full native ID (``Spectrum.ID`` is only the
+scan number), so :func:`native_id` reads the ``id`` attribute of the
+``element`` a ``Spectrum`` or ``Chromatogram`` is constructed from.
+"""
+
+from typing import NamedTuple
+
+import pytest
+
+import pymzml
+from generator.expected_native_ids import NATIVE_IDS
+from generator.mzml import MZML_INDEX_STATES, write_mzml
+
+
+def native_id(item):
+    """The full native ID: the ``id`` attribute of the item's element."""
+    return item.element.get("id")
+
+
+# Container variant id -> (container, single_line).
+CONTAINER_VARIANTS = {
+    "plain": ("plain", False),
+    "gzip": ("gzip", False),
+    "indexed_gzip": ("indexed_gzip", False),
+    "bytes": ("bytes", False),
+    "bytes_single_line": ("bytes", True),
+}
+
+
+class Variant(NamedTuple):
+    container: str
+    single_line: bool
+    mzml_index: str
+    native_id_format: str
+
+
+# Variant id -> variant. A file with an mzML index and Thermo native IDs from
+# one controller keeps the container's id; the others add a suffix for each
+# difference, e.g. "gzip-index_absent-wiff".
+VARIANTS = {
+    container_id
+    + ("" if mzml_index == "present" else f"-index_{mzml_index}")
+    + ("" if native_id_format == "thermo" else f"-{native_id_format}"): Variant(
+        container, single_line, mzml_index, native_id_format
+    )
+    for native_id_format in NATIVE_IDS
+    for mzml_index in MZML_INDEX_STATES
+    for container_id, (container, single_line) in CONTAINER_VARIANTS.items()
+}
+# Every container and index state, for journeys the native ID format doesn't matter to.
+THERMO_VARIANTS = [
+    variant_id
+    for variant_id, variant in VARIANTS.items()
+    if variant.native_id_format == "thermo"
+]
+
+
+def open_reader(synthetic, **kwargs):
+    """Open ``synthetic`` as a user would.
+
+    Without an mzML index the user asks for a built offset table
+    (``build_index_from_scratch=True``). A malformed index looks like any
+    other, so that file is opened with the default arguments. ``kwargs`` are
+    passed on to ``Reader``.
+    """
+    return pymzml.run.Reader(
+        synthetic.source(),
+        build_index_from_scratch=synthetic.mzml_index == "absent",
+        **kwargs,
+    )
+
+
+def _bytes_issue(variant):
+    """Why journeys fail on in-memory bytes.
+
+    Without an mzML index, bytes opened with build_index_from_scratch=True
+    fail on the first read (#491). Single-line bytes fail as soon as the reader
+    opens them (#370), before any of the other bugs is reached.
+    """
+    if variant.mzml_index == "absent":
+        return "#491"
+    return "#370" if variant.single_line else "#487"
+
+
+BYTES_FAILURES = {
+    variant_id: _bytes_issue(variant)
+    for variant_id, variant in VARIANTS.items()
+    if variant.container == "bytes"
+}
+# The variants in which the reader can't even be opened. #487 comes later: when
+# iteration ends, or a spectrum or chromatogram other than the TIC is accessed.
+BYTES_OPENING_FAILURES = {
+    variant_id: issue for variant_id, issue in BYTES_FAILURES.items() if issue != "#487"
+}
+
+
+def _known_failure(node, variant):
+    """The issue a ``known_failures`` marker names for this test, or None."""
+    params = getattr(node, "callspec", None)
+    params = params.params if params else {}
+    for marker in node.iter_markers("known_failures"):
+        (by_variant,) = marker.args
+        assert set(by_variant) <= set(VARIANTS), f"unknown variant in {by_variant}"
+        assert set(marker.kwargs) <= set(params), f"unknown parameter in {marker}"
+        if variant in by_variant and all(
+            params[name] in values for name, values in marker.kwargs.items()
+        ):
+            return by_variant[variant]
+    return None
+
+
+def write_variant(request, tmp_path, **kwargs):
+    """The file for the variant in ``request.param``, for a ``synthetic`` fixture.
+
+    Marks the test as a strict xfail if a ``known_failures`` marker lists the
+    variant. ``kwargs`` are passed on to :func:`generator.mzml.write_mzml`.
+    """
+    issue = _known_failure(request.node, request.param)
+    if issue is not None:
+        request.applymarker(pytest.mark.xfail(strict=True, reason=issue))
+    return write_mzml(tmp_path, **VARIANTS[request.param]._asdict(), **kwargs)

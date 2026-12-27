@@ -8,34 +8,30 @@ passing silently.
 The journeys run over every container (issue #444): plain, gzip, indexed
 gzip (with a GSGR index) and in-memory bytes, the last also as a single-line
 document (#370). Each container is read with the mzML index present, absent
-and malformed (issue #445); see :func:`open_reader` for how each is opened.
-All of that is repeated for every native ID format (issue #446). Every variant
-has LF line endings.
+and malformed (issue #445); see ``open_reader`` in ``variants.py`` for how each
+is opened. All of that is repeated for every native ID format (issue #446).
+Every variant has LF line endings.
 
 Access by scan number runs only on the formats where that number is unique
 (:data:`SCAN_NUMBERS`). What an integer key should mean for WIFF, Bruker TDF,
 Waters and Thermo with two controllers is not decided yet, so nothing is
 recorded for them here.
 
-A journey that fails on some variants because of a known bug lists them with
-``@pytest.mark.known_failures({variant: "#issue"})``; the ``synthetic``
-fixture marks the test ``xfail(strict=True)`` on those variants, so a fix
-turns the run red until the entry is removed. Keyword arguments restrict an
-entry to some parameter values, e.g. ``position=(2, 4)``; a test can carry
-several such markers.
-
-pymzML has no accessor for the full native ID (``Spectrum.ID`` is only the
-scan number), so :func:`native_id` reads the ``id`` attribute of the
-spectrum's ``element``, the XML element a ``Spectrum`` is constructed from.
+Journeys that fail because of a known bug are listed with ``known_failures``; see
+``variants.py``.
 """
-
-from typing import NamedTuple
 
 import pytest
 
-import pymzml
 from generator.expected_native_ids import NATIVE_IDS
-from generator.mzml import MZML_INDEX_STATES, NATIVE_ID_FORMATS, write_mzml
+from generator.mzml import NATIVE_ID_FORMATS
+from journeys.variants import (
+    BYTES_FAILURES,
+    VARIANTS,
+    native_id,
+    open_reader,
+    write_variant,
+)
 
 assert set(NATIVE_IDS) == set(NATIVE_ID_FORMATS), "a native ID format has no journeys"
 
@@ -46,43 +42,6 @@ SCAN_NUMBERS = {
     "scan_number_only": [1, 2, 3, 4, 5],
     "peak_list": [0, 1, 2, 3, 4],
 }
-
-
-def native_id(spectrum):
-    """The spectrum's full native ID: the ``id`` attribute of its element."""
-    return spectrum.element.get("id")
-
-
-# Container variant id -> (container, single_line).
-CONTAINER_VARIANTS = {
-    "plain": ("plain", False),
-    "gzip": ("gzip", False),
-    "indexed_gzip": ("indexed_gzip", False),
-    "bytes": ("bytes", False),
-    "bytes_single_line": ("bytes", True),
-}
-
-
-class Variant(NamedTuple):
-    container: str
-    single_line: bool
-    mzml_index: str
-    native_id_format: str
-
-
-# Variant id -> variant. A file with an mzML index and Thermo native IDs from
-# one controller keeps the container's id; the others add a suffix for each
-# difference, e.g. "gzip-index_absent-wiff".
-VARIANTS = {
-    container_id
-    + ("" if mzml_index == "present" else f"-index_{mzml_index}")
-    + ("" if native_id_format == "thermo" else f"-{native_id_format}"): Variant(
-        container, single_line, mzml_index, native_id_format
-    )
-    for native_id_format in NATIVE_IDS
-    for mzml_index in MZML_INDEX_STATES
-    for container_id, (container, single_line) in CONTAINER_VARIANTS.items()
-}
 SCAN_NUMBER_VARIANTS = [
     variant_id
     for variant_id, variant in VARIANTS.items()
@@ -90,39 +49,8 @@ SCAN_NUMBER_VARIANTS = [
 ]
 
 
-def open_reader(synthetic):
-    """Open ``synthetic`` as a user would.
-
-    Without an mzML index the user asks for a built offset table
-    (``build_index_from_scratch=True``). A malformed index looks like any
-    other, so that file is opened with the default arguments.
-    """
-    return pymzml.run.Reader(
-        synthetic.source(),
-        build_index_from_scratch=synthetic.mzml_index == "absent",
-    )
-
-
 # Known bugs, by variant.
 
-
-def _bytes_issue(variant):
-    """Why every journey fails on in-memory bytes.
-
-    Without an mzML index, bytes opened with build_index_from_scratch=True
-    fail on the first read (#491). Single-line bytes fail as soon as the reader
-    opens them (#370), before any of the other bugs is reached.
-    """
-    if variant.mzml_index == "absent":
-        return "#491"
-    return "#370" if variant.single_line else "#487"
-
-
-BYTES_FAILURES = {
-    variant_id: _bytes_issue(variant)
-    for variant_id, variant in VARIANTS.items()
-    if variant.container == "bytes"
-}
 # The gzip containers don't read the mzML index, so every index state fails
 # the same way.
 NATIVE_ID_ACCESS_FAILURES = {
@@ -171,38 +99,16 @@ SCAN_NUMBER_FAILURES = {
 }
 
 
-def _known_failure(node, variant):
-    """The issue a ``known_failures`` marker names for this test, or None."""
-    params = getattr(node, "callspec", None)
-    params = params.params if params else {}
-    for marker in node.iter_markers("known_failures"):
-        (by_variant,) = marker.args
-        assert set(by_variant) <= set(VARIANTS), f"unknown variant in {by_variant}"
-        assert set(marker.kwargs) <= set(params), f"unknown parameter in {marker}"
-        if variant in by_variant and all(
-            params[name] in values for name, values in marker.kwargs.items()
-        ):
-            return by_variant[variant]
-    return None
-
-
-def _write_variant(request, tmp_path):
-    issue = _known_failure(request.node, request.param)
-    if issue is not None:
-        request.applymarker(pytest.mark.xfail(strict=True, reason=issue))
-    return write_mzml(tmp_path, **VARIANTS[request.param]._asdict())
-
-
 @pytest.fixture(params=list(VARIANTS))
 def synthetic(request, tmp_path):
     """The generated file, in every variant."""
-    return _write_variant(request, tmp_path)
+    return write_variant(request, tmp_path)
 
 
 @pytest.fixture(params=SCAN_NUMBER_VARIANTS)
 def synthetic_with_scan_numbers(request, tmp_path):
     """The generated file, in the variants whose scan numbers are unique."""
-    return _write_variant(request, tmp_path)
+    return write_variant(request, tmp_path)
 
 
 @pytest.mark.known_failures(BYTES_FAILURES)
