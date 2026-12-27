@@ -9,7 +9,8 @@ and in-memory bytes, each optionally as a single-line document. The mzML index
 is present, absent or malformed (issue #445), and the native IDs follow one of
 :data:`NATIVE_ID_FORMATS` (issue #446). The GSGR index of an indexed gzip file is
 valid or malformed (issue #449). A file holds chromatograms, including a TIC, on
-request (issue #448). Every file has LF line endings; the other line endings of
+request (issue #448). Binary arrays are 32-bit or 64-bit floats, uncompressed or
+zlib-compressed (issue #450). Every file has LF line endings; the other line endings of
 the variant grid in issue #441 are added when tests need them.
 
 A deliberately broken file (a malformed mzML index, or custom native IDs) is
@@ -49,6 +50,18 @@ GSGR_INDEX_STATES = ("valid", "malformed")
 index: it has the same entries as a valid one, but every offset is that of the first
 spectrum's block. The blocks themselves are intact.
 """
+
+PRECISIONS = {
+    32: ("MS:1000521", "32-bit float"),
+    64: ("MS:1000523", "64-bit float"),
+}
+"""Every float precision :func:`write_mzml` writes, with its PSI-MS term."""
+
+COMPRESSIONS = {
+    "none": ("MS:1000576", "no compression"),
+    "zlib": ("MS:1000574", "zlib compression"),
+}
+"""Every compression :func:`write_mzml` writes, with its PSI-MS term."""
 
 
 @dataclass(frozen=True)
@@ -156,6 +169,14 @@ MS_CV_VERSION = "4.1.33"
 
 
 @dataclass(frozen=True)
+class Encoding:
+    """How a file's binary arrays are written."""
+
+    precision: int
+    compression: str
+
+
+@dataclass(frozen=True)
 class SyntheticSpectrum:
     """A spectrum as the generator wrote it."""
 
@@ -217,24 +238,34 @@ class SyntheticFile:
         return self.path
 
 
-def _spectra(native_ids):
-    """One spectrum per native ID, alternating MS1 and MS2.
+def _default_peaks(count):
+    """The m/z and intensity arrays of ``count`` spectra.
 
     Every spectrum has its own peaks, so a test can tell from the arrays alone
     which spectrum it got.
     """
-    spectra = []
-    for number, native_id in enumerate(native_ids, start=1):
-        ms_level = 1 if number % 2 else 2
-        spectra.append(
-            SyntheticSpectrum(
-                native_id=native_id,
-                ms_level=ms_level,
-                mz=(100.0 + number, 200.5 + number, 300.25 + number),
-                intensity=(10.0 * number, 20.0 * number, 5.0),
-            )
+    return [
+        (
+            (100.0 + number, 200.5 + number, 300.25 + number),
+            (10.0 * number, 20.0 * number, 5.0),
         )
-    return tuple(spectra)
+        for number in range(1, count + 1)
+    ]
+
+
+def _spectra(native_ids, peaks):
+    """One spectrum per native ID, alternating MS1 and MS2."""
+    return tuple(
+        SyntheticSpectrum(
+            native_id=native_id,
+            ms_level=1 if number % 2 else 2,
+            mz=tuple(mz),
+            intensity=tuple(intensity),
+        )
+        for number, (native_id, (mz, intensity)) in enumerate(
+            zip(native_ids, peaks, strict=True), start=1
+        )
+    )
 
 
 def _chromatograms(spectra):
@@ -268,6 +299,9 @@ def write_mzml(
     spectrum_list_count=None,
     chromatograms=False,
     gsgr_index="valid",
+    precision=64,
+    compression="none",
+    peaks=None,
 ):
     """Write an mzML file into ``directory``.
 
@@ -288,6 +322,13 @@ def write_mzml(
             spectra.
         gsgr_index (str): one of :data:`GSGR_INDEX_STATES`. Only the
             ``"indexed_gzip"`` container has a GSGR index to malform.
+        precision (int): one of :data:`PRECISIONS`, the bits per float in every
+            binary array. With 32, every value must be one that a 32-bit float
+            holds exactly, so that the file holds what ``spectra`` says.
+        compression (str): one of :data:`COMPRESSIONS`, for every binary array.
+        peaks (sequence or None): the m/z array and the intensity array of each
+            spectrum, in file order, one pair per native ID. Defaults to three
+            peaks per spectrum.
 
     Returns:
         SyntheticFile: the path written, the file's bytes, the spectra and the
@@ -301,8 +342,19 @@ def write_mzml(
         raise ValueError(f"unknown GSGR index state: {gsgr_index!r}")
     if gsgr_index == "malformed" and container != "indexed_gzip":
         raise ValueError(f"container {container!r} has no GSGR index")
+    if precision not in PRECISIONS:
+        raise ValueError(f"unknown precision: {precision!r}")
+    if compression not in COMPRESSIONS:
+        raise ValueError(f"unknown compression: {compression!r}")
     id_format = NATIVE_ID_FORMATS[native_id_format]
-    spectra = _spectra(id_format.native_ids)
+    native_ids = id_format.native_ids
+    if peaks is None:
+        peaks = _default_peaks(len(native_ids))
+    if len(peaks) != len(native_ids):
+        raise ValueError(f"peaks for {len(native_ids)} spectra needed: {len(peaks)}")
+    if any(len(mz) != len(intensity) for mz, intensity in peaks):
+        raise ValueError("m/z and intensity arrays must have the same length")
+    spectra = _spectra(native_ids, peaks)
     if spectrum_list_count is None:
         spectrum_list_count = len(spectra)
     written_chromatograms = _chromatograms(spectra) if chromatograms else ()
@@ -311,6 +363,7 @@ def write_mzml(
         written_chromatograms,
         spectrum_list_count,
         source_file_params=_source_file_params(id_format),
+        encoding=Encoding(precision, compression),
         single_line=single_line,
         mzml_index=mzml_index,
     )
@@ -361,6 +414,7 @@ def _mzml_document(
     chromatograms,
     spectrum_list_count,
     source_file_params,
+    encoding,
     single_line=False,
     mzml_index="present",
 ):
@@ -395,7 +449,7 @@ def _mzml_document(
         for position, element in enumerate(elements):
             document += indent.encode("utf-8")
             starts.append(len(document))
-            document += layout(element_xml(position, element)).encode("utf-8")
+            document += layout(element_xml(position, element, encoding)).encode("utf-8")
         return starts
 
     spectrum_starts = append_elements(spectra, _spectrum_xml)
@@ -556,23 +610,37 @@ def _indexed_gzip(
     return b"".join(members)
 
 
-def _encode_64bit_floats(values):
-    return base64.b64encode(struct.pack(f"<{len(values)}d", *values)).decode("ascii")
+def _encode(values, encoding):
+    """``values`` as the text of a ``binary`` element."""
+    layout = f"<{len(values)}{'f' if encoding.precision == 32 else 'd'}"
+    data = struct.pack(layout, *values)
+    if struct.unpack(layout, data) != tuple(values):
+        _accession, name = PRECISIONS[encoding.precision]
+        raise ValueError(f"not every value fits a {name} exactly: {values}")
+    if encoding.compression == "zlib":
+        data = zlib.compress(data)
+    return base64.b64encode(data).decode("ascii")
 
 
-def _binary_data_array(values, array_param):
-    encoded = _encode_64bit_floats(values)
+def _binary_data_array(values, array_param, encoding):
+    encoded = _encode(values, encoding)
+    encoding_params = "".join(
+        f'              <cvParam cvRef="MS" accession="{accession}" name="{name}"/>\n'
+        for accession, name in (
+            PRECISIONS[encoding.precision],
+            COMPRESSIONS[encoding.compression],
+        )
+    )
     return (
         f'            <binaryDataArray encodedLength="{len(encoded)}">\n'
-        '              <cvParam cvRef="MS" accession="MS:1000523" name="64-bit float"/>\n'
-        '              <cvParam cvRef="MS" accession="MS:1000576" name="no compression"/>\n'
+        f"{encoding_params}"
         f"              {array_param}\n"
         f"              <binary>{encoded}</binary>\n"
         "            </binaryDataArray>\n"
     )
 
 
-def _spectrum_xml(position, spectrum):
+def _spectrum_xml(position, spectrum, encoding):
     spectrum_type = (
         '<cvParam cvRef="MS" accession="MS:1000579" name="MS1 spectrum"/>'
         if spectrum.ms_level == 1
@@ -582,11 +650,13 @@ def _spectrum_xml(position, spectrum):
         spectrum.mz,
         '<cvParam cvRef="MS" accession="MS:1000514" name="m/z array"'
         ' unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z"/>',
+        encoding,
     )
     intensity_array = _binary_data_array(
         spectrum.intensity,
         '<cvParam cvRef="MS" accession="MS:1000515" name="intensity array"'
         ' unitCvRef="MS" unitAccession="MS:1000131" unitName="number of counts"/>',
+        encoding,
     )
     return (
         f'<spectrum index="{position}" id="{spectrum.native_id}"'
@@ -601,17 +671,19 @@ def _spectrum_xml(position, spectrum):
     )
 
 
-def _chromatogram_xml(position, chromatogram):
+def _chromatogram_xml(position, chromatogram, encoding):
     accession, name = chromatogram.type_term
     time_array = _binary_data_array(
         chromatogram.time,
         '<cvParam cvRef="MS" accession="MS:1000595" name="time array"'
         ' unitCvRef="UO" unitAccession="UO:0000031" unitName="minute"/>',
+        encoding,
     )
     intensity_array = _binary_data_array(
         chromatogram.intensity,
         '<cvParam cvRef="MS" accession="MS:1000515" name="intensity array"'
         ' unitCvRef="MS" unitAccession="MS:1000131" unitName="number of counts"/>',
+        encoding,
     )
     return (
         f'<chromatogram index="{position}" id="{chromatogram.native_id}"'
