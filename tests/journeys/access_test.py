@@ -9,7 +9,8 @@ The journeys run over every container (issue #444): plain, gzip, indexed
 gzip (with a GSGR index) and in-memory bytes, the last also as a single-line
 document (#370). Each container is read with the mzML index present, absent
 and malformed (issue #445); see ``open_reader`` in ``variants.py`` for how each
-is opened. All of that is repeated for every native ID format (issue #446).
+is opened. Indexed gzip files are also read with a malformed GSGR index (issue
+#449). All of that is repeated for every native ID format (issue #446).
 Every variant has LF line endings.
 
 Access by scan number runs only on the formats where that number is unique
@@ -27,6 +28,7 @@ from generator.expected_native_ids import NATIVE_IDS
 from generator.mzml import NATIVE_ID_FORMATS
 from journeys.variants import (
     BYTES_FAILURES,
+    GSGR_INDEX_FAILURES,
     VARIANTS,
     native_id,
     open_reader,
@@ -52,7 +54,8 @@ SCAN_NUMBER_VARIANTS = [
 # Known bugs, by variant.
 
 # The gzip containers don't read the mzML index, so every index state fails
-# the same way.
+# the same way. The GSGR index has no native IDs, so it makes no difference
+# whether it is malformed.
 NATIVE_ID_ACCESS_FAILURES = {
     **{
         variant_id: "#486"
@@ -133,7 +136,7 @@ def test_access_by_native_id_returns_that_spectrum(synthetic, position):
     assert native_id(spectrum) == requested
 
 
-@pytest.mark.known_failures(BYTES_FAILURES)
+@pytest.mark.known_failures({**BYTES_FAILURES, **GSGR_INDEX_FAILURES})
 @pytest.mark.known_failures(SCAN_NUMBER_FAILURES, position=(2, 4))
 @pytest.mark.characterisation
 @pytest.mark.parametrize("position", [0, 2, 4])
@@ -164,7 +167,9 @@ def test_iteration_after_access_by_native_id_yields_every_spectrum(synthetic):
     assert native_ids == expected
 
 
-@pytest.mark.known_failures({**BYTES_FAILURES, **SCAN_NUMBER_FAILURES})
+@pytest.mark.known_failures(
+    {**BYTES_FAILURES, **GSGR_INDEX_FAILURES, **SCAN_NUMBER_FAILURES}
+)
 @pytest.mark.characterisation
 def test_iteration_after_access_by_scan_number_yields_every_spectrum(
     synthetic_with_scan_numbers,

@@ -11,6 +11,7 @@ import pytest
 from generator.expected_native_ids import NATIVE_IDS
 from journeys.variants import (
     BYTES_OPENING_FAILURES,
+    GSGR_INDEX_FAILURES,
     THERMO_VARIANTS,
     VARIANTS,
     native_id,
@@ -70,6 +71,9 @@ def access_the_tic(reader):
     assert native_id(reader["TIC"]) == "TIC"
 
 
+@pytest.mark.known_failures(
+    GSGR_INDEX_FAILURES, use=(access_a_spectrum, access_the_tic)
+)
 @pytest.mark.contract
 @pytest.mark.parametrize(
     "use",

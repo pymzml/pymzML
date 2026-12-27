@@ -1,7 +1,7 @@
 """Chromatogram journeys: reading chromatograms, including the TIC (#448).
 
 The generated file holds five spectra, then a TIC and an SRM chromatogram. The
-journeys run over every container and mzML index state (see ``variants.py``),
+journeys run over every container, mzML index and GSGR index state (see ``variants.py``),
 with Thermo native IDs only: the native ID format is about spectra. Every access
 checks that the item returned has the ID that was asked for.
 """
@@ -13,6 +13,7 @@ from generator.expected_native_ids import NATIVE_IDS
 from journeys.variants import (
     BYTES_FAILURES,
     BYTES_OPENING_FAILURES,
+    GSGR_INDEX_FAILURES,
     THERMO_VARIANTS,
     native_id,
     open_reader,
@@ -27,8 +28,13 @@ TIC, SRM = CHROMATOGRAM_IDS
 
 # In a plain file, every chromatogram but the TIC is looked up in the mzML index,
 # so a malformed one returns a spectrum instead (#492). The TIC is searched for in
-# the file; that also works on bytes, as long as they can be opened.
-SRM_FAILURES = {**BYTES_FAILURES, "plain-index_malformed": "#492"}
+# the file; that also works on bytes, as long as they can be opened. In indexed gzip
+# files both are looked up in the GSGR index.
+SRM_FAILURES = {
+    **BYTES_FAILURES,
+    **GSGR_INDEX_FAILURES,
+    "plain-index_malformed": "#492",
+}
 # With spectra in the file, the reader doesn't see the chromatogram list (#502).
 CHROMATOGRAM_COUNT_FAILURES = {
     **{variant_id: "#502" for variant_id in THERMO_VARIANTS},
@@ -42,7 +48,9 @@ def synthetic(request, tmp_path):
     return write_variant(request, tmp_path, chromatograms=True)
 
 
-@pytest.mark.known_failures(BYTES_OPENING_FAILURES, chromatogram_id=(TIC,))
+@pytest.mark.known_failures(
+    {**BYTES_OPENING_FAILURES, **GSGR_INDEX_FAILURES}, chromatogram_id=(TIC,)
+)
 @pytest.mark.known_failures(SRM_FAILURES, chromatogram_id=(SRM,))
 @pytest.mark.contract
 @pytest.mark.parametrize("chromatogram_id", CHROMATOGRAM_IDS)
@@ -93,7 +101,9 @@ def test_iteration_skips_chromatograms_by_default(synthetic):
     assert ids == SPECTRUM_IDS
 
 
-@pytest.mark.known_failures(BYTES_FAILURES, chromatogram_id=(TIC,))
+@pytest.mark.known_failures(
+    {**BYTES_FAILURES, **GSGR_INDEX_FAILURES}, chromatogram_id=(TIC,)
+)
 @pytest.mark.known_failures(SRM_FAILURES, chromatogram_id=(SRM,))
 @pytest.mark.contract
 @pytest.mark.parametrize("chromatogram_id", CHROMATOGRAM_IDS)

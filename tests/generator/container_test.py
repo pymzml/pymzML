@@ -169,6 +169,57 @@ def test_gsgr_index_keeps_the_last_spectrum_with_each_number(
     assert named == last_with_number
 
 
+@pytest.mark.parametrize("single_line", [False, True], ids=["lines", "single_line"])
+def test_malformed_gsgr_index_points_every_entry_at_the_first_spectrum(
+    tmp_path, single_line
+):
+    synthetic = write_mzml(
+        tmp_path,
+        container="indexed_gzip",
+        single_line=single_line,
+        gsgr_index="malformed",
+        chromatograms=True,
+    )
+
+    index = gsgr_index(synthetic.content)
+
+    assert list(index) == [
+        "Head",
+        *("1", "2", "3", "4", "5"),
+        "junk",
+        "TIC",
+        "SRM SIC 500.25,200.5",
+        "tail",
+    ]
+    for offset in index.values():
+        block = zlib.decompressobj(-zlib.MAX_WBITS).decompress(
+            synthetic.content[offset:]
+        )
+        assert block.lstrip().startswith(b'<spectrum index="0"')
+
+
+def test_malformed_gsgr_index_leaves_the_mzml_document_intact(tmp_path):
+    """Only random access is broken: the file unpacks to the same valid mzML."""
+    valid = write_mzml(tmp_path, container="indexed_gzip")
+    malformed = write_mzml(tmp_path, container="indexed_gzip", gsgr_index="malformed")
+
+    assert malformed.content != valid.content
+    assert gzip.decompress(malformed.content) == gzip.decompress(valid.content)
+    assert malformed.gsgr_index == "malformed"
+    assert malformed.schema_valid is True
+
+
+def test_unknown_gsgr_index_state_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="unknown GSGR index state"):
+        write_mzml(tmp_path, container="indexed_gzip", gsgr_index="absent")
+
+
+@pytest.mark.parametrize("container", ["plain", "gzip", "bytes"])
+def test_malformed_gsgr_index_needs_an_indexed_gzip_file(tmp_path, container):
+    with pytest.raises(ValueError, match="has no GSGR index"):
+        write_mzml(tmp_path, container=container, gsgr_index="malformed")
+
+
 def test_bytes_container_writes_no_file(tmp_path):
     synthetic = write_mzml(tmp_path, container="bytes")
 
