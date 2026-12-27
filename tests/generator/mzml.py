@@ -6,13 +6,14 @@ with what was written.
 
 Every container is written (issue #444): plain, gzip, indexed gzip (GSGR
 index) and in-memory bytes, each optionally as a single-line document. The
-mzML index is present, absent or malformed (issue #445). Every file has Thermo
-native IDs from one controller and LF line endings. The other axes of the
-variant grid in issue #441 (GSGR index states, native ID formats, line
-endings) are added as tests need them.
+mzML index is present, absent or malformed (issue #445), and the native IDs
+follow one of :data:`NATIVE_ID_FORMATS` (issue #446). Every file has LF line
+endings. The other axes of the variant grid in issue #441 (GSGR index states,
+line endings) are added as tests need them.
 
-A deliberately broken file (a malformed mzML index) is labelled with
-``SyntheticFile.schema_valid`` false and is exempt from schema validation.
+A deliberately broken file (a malformed mzML index, or custom native IDs) is
+labelled with ``SyntheticFile.schema_valid`` false and is exempt from schema
+validation.
 """
 
 import base64
@@ -38,6 +39,106 @@ spectrum's, a silent failure some converters show (see the comment in
 ``StandardMzml._build_index``); the index still names every spectrum.
 """
 
+
+@dataclass(frozen=True)
+class NativeIdFormat:
+    """How a file's native IDs look, and what its source file declares.
+
+    ``id_format_term`` and ``file_format_term`` are the PSI-MS accession and
+    name of the native ID format and of the format the file was converted from
+    (``None`` if there is none to name).
+    """
+
+    native_ids: tuple[str, ...]
+    id_format_term: tuple[str, str]
+    file_format_term: tuple[str, str] | None
+
+
+NATIVE_ID_FORMATS = {
+    "thermo": NativeIdFormat(
+        native_ids=tuple(
+            f"controllerType=0 controllerNumber=1 scan={scan}" for scan in range(1, 6)
+        ),
+        id_format_term=("MS:1000768", "Thermo nativeID format"),
+        file_format_term=("MS:1000563", "Thermo RAW format"),
+    ),
+    # Scan numbers start again at 1 for the second controller.
+    "thermo_two_controllers": NativeIdFormat(
+        native_ids=(
+            "controllerType=0 controllerNumber=1 scan=1",
+            "controllerType=0 controllerNumber=1 scan=2",
+            "controllerType=0 controllerNumber=1 scan=3",
+            "controllerType=4 controllerNumber=1 scan=1",
+            "controllerType=4 controllerNumber=1 scan=2",
+        ),
+        id_format_term=("MS:1000768", "Thermo nativeID format"),
+        file_format_term=("MS:1000563", "Thermo RAW format"),
+    ),
+    "wiff": NativeIdFormat(
+        native_ids=(
+            "sample=1 period=1 cycle=1 experiment=1",
+            "sample=1 period=1 cycle=1 experiment=2",
+            "sample=1 period=1 cycle=2 experiment=1",
+            "sample=1 period=1 cycle=2 experiment=2",
+            "sample=1 period=1 cycle=3 experiment=1",
+        ),
+        id_format_term=("MS:1000770", "WIFF nativeID format"),
+        file_format_term=("MS:1000562", "ABI WIFF format"),
+    ),
+    # Here ``scan`` is an ion mobility step within a frame.
+    "bruker_tdf": NativeIdFormat(
+        native_ids=(
+            "frame=1 scan=1",
+            "frame=1 scan=2",
+            "frame=2 scan=1",
+            "frame=2 scan=2",
+            "frame=3 scan=1",
+        ),
+        id_format_term=("MS:1002818", "Bruker TDF nativeID format"),
+        file_format_term=("MS:1002817", "Bruker TDF format"),
+    ),
+    # Scan numbers repeat per function.
+    "waters": NativeIdFormat(
+        native_ids=(
+            "function=1 process=0 scan=1",
+            "function=2 process=0 scan=1",
+            "function=1 process=0 scan=2",
+            "function=2 process=0 scan=2",
+            "function=1 process=0 scan=3",
+        ),
+        id_format_term=("MS:1000769", "Waters nativeID format"),
+        file_format_term=("MS:1000526", "Waters raw format"),
+    ),
+    "scan_number_only": NativeIdFormat(
+        native_ids=tuple(f"scan={scan}" for scan in range(1, 6)),
+        id_format_term=("MS:1000776", "scan number only nativeID format"),
+        file_format_term=("MS:1000566", "ISB mzXML format"),
+    ),
+    # ``index=`` IDs, as written for converted MGF files. PSI-MS defines them as
+    # the multiple peak list format, starting at 0; its "spectrum identifier"
+    # format (MS:1000777) is ``spectrum=``.
+    "peak_list": NativeIdFormat(
+        native_ids=tuple(f"index={index}" for index in range(5)),
+        id_format_term=("MS:1000774", "multiple peak list nativeID format"),
+        file_format_term=("MS:1001062", "Mascot MGF format"),
+    ),
+    # Follows no PSI-MS format and has no number at the end. The mzML schema
+    # wants ``key=value`` pairs only, so ``suffix`` also makes the file invalid;
+    # such files exist (tests/data/Manuels_custom_ids.mzML looks like this).
+    "custom": NativeIdFormat(
+        native_ids=tuple(f"CustomID={number} suffix" for number in range(1, 6)),
+        id_format_term=("MS:1000824", "no nativeID format"),
+        file_format_term=None,
+    ),
+}
+"""Every native ID format :func:`write_mzml` writes, by name.
+
+The structures follow the PSI-MS definitions (children of MS:1000767). In
+``thermo_two_controllers``, ``wiff``, ``bruker_tdf`` and ``waters`` the number
+at the end of the native ID repeats, so it doesn't identify a spectrum. No
+native ID is part of another one, because string keys also match substrings.
+"""
+
 MS_CV_VERSION = "4.1.33"
 """PSI-MS version declared in the cvList; one of the OBO files pymzML bundles."""
 
@@ -58,22 +159,24 @@ class SyntheticFile:
 
     ``path`` is ``None`` for the ``"bytes"`` container, which is never written
     to disk; ``content`` is the file's bytes as written, for every container.
-    ``mzml_index`` is one of :data:`MZML_INDEX_STATES`.
+    ``mzml_index`` is one of :data:`MZML_INDEX_STATES`, ``native_id_format``
+    one of :data:`NATIVE_ID_FORMATS`.
     """
 
     path: Path | None
     content: bytes
     spectra: tuple[SyntheticSpectrum, ...]
     mzml_index: str = "present"
+    native_id_format: str = "thermo"
 
     @property
     def schema_valid(self):
         """Whether the file is meant to pass mzML schema validation.
 
-        False for deliberately broken files (a malformed mzML index), which
-        the generator's schema tests leave out.
+        False for deliberately broken files (a malformed mzML index, or custom
+        native IDs), which the generator's schema tests leave out.
         """
-        return self.mzml_index != "malformed"
+        return self.mzml_index != "malformed" and self.native_id_format != "custom"
 
     def source(self):
         """What to open with ``pymzml.run.Reader``.
@@ -86,21 +189,21 @@ class SyntheticFile:
         return self.path
 
 
-def _spectra():
-    """Five Thermo spectra, MS1 and MS2, with scan numbers 1 to 5.
+def _spectra(native_ids):
+    """One spectrum per native ID, alternating MS1 and MS2.
 
     Every spectrum has its own peaks, so a test can tell from the arrays alone
     which spectrum it got.
     """
     spectra = []
-    for scan_number in range(1, 6):
-        ms_level = 1 if scan_number % 2 else 2
+    for number, native_id in enumerate(native_ids, start=1):
+        ms_level = 1 if number % 2 else 2
         spectra.append(
             SyntheticSpectrum(
-                native_id=f"controllerType=0 controllerNumber=1 scan={scan_number}",
+                native_id=native_id,
                 ms_level=ms_level,
-                mz=(100.0 + scan_number, 200.5 + scan_number, 300.25 + scan_number),
-                intensity=(10.0 * scan_number, 20.0 * scan_number, 5.0),
+                mz=(100.0 + number, 200.5 + number, 300.25 + number),
+                intensity=(10.0 * number, 20.0 * number, 5.0),
             )
         )
     return tuple(spectra)
@@ -111,6 +214,7 @@ def write_mzml(
     container="plain",
     single_line=False,
     mzml_index="present",
+    native_id_format="thermo",
     spectrum_list_count=None,
 ):
     """Write an mzML file into ``directory``.
@@ -124,6 +228,7 @@ def write_mzml(
             and ``"bytes"`` writes nothing: use :meth:`SyntheticFile.source`.
         single_line (bool): write the mzML document without line breaks.
         mzml_index (str): one of :data:`MZML_INDEX_STATES`.
+        native_id_format (str): one of :data:`NATIVE_ID_FORMATS`.
         spectrum_list_count (int or None): the spectrum count declared in the header
             (``<spectrumList count>``). Defaults to the number of spectra
             written; pass another number for a deliberately inconsistent file.
@@ -133,12 +238,16 @@ def write_mzml(
     """
     if mzml_index not in MZML_INDEX_STATES:
         raise ValueError(f"unknown mzML index state: {mzml_index!r}")
-    spectra = _spectra()
+    if native_id_format not in NATIVE_ID_FORMATS:
+        raise ValueError(f"unknown native ID format: {native_id_format!r}")
+    id_format = NATIVE_ID_FORMATS[native_id_format]
+    spectra = _spectra(id_format.native_ids)
     if spectrum_list_count is None:
         spectrum_list_count = len(spectra)
     document, spectrum_starts = _mzml_document(
         spectra,
         spectrum_list_count,
+        source_file_params=_source_file_params(id_format),
         single_line=single_line,
         mzml_index=mzml_index,
     )
@@ -151,19 +260,40 @@ def write_mzml(
         content = _indexed_gzip(document, spectrum_starts, spectra)
     elif container == "bytes":
         return SyntheticFile(
-            path=None, content=document, spectra=spectra, mzml_index=mzml_index
+            path=None,
+            content=document,
+            spectra=spectra,
+            mzml_index=mzml_index,
+            native_id_format=native_id_format,
         )
     else:
         raise ValueError(f"unknown container: {container!r}")
     path = Path(directory) / name
     path.write_bytes(content)
     return SyntheticFile(
-        path=path, content=content, spectra=spectra, mzml_index=mzml_index
+        path=path,
+        content=content,
+        spectra=spectra,
+        mzml_index=mzml_index,
+        native_id_format=native_id_format,
+    )
+
+
+def _source_file_params(id_format):
+    """The cvParams of the source file: native ID format and file format."""
+    terms = [id_format.id_format_term, id_format.file_format_term]
+    return "\n".join(
+        f'          <cvParam cvRef="MS" accession="{accession}" name="{name}"/>'
+        for accession, name in filter(None, terms)
     )
 
 
 def _mzml_document(
-    spectra, spectrum_list_count, single_line=False, mzml_index="present"
+    spectra,
+    spectrum_list_count,
+    source_file_params,
+    single_line=False,
+    mzml_index="present",
 ):
     """The mzML document, and the byte offset of each spectrum in it.
 
@@ -182,7 +312,11 @@ def _mzml_document(
     indent = "" if single_line else "      "
 
     document = layout(
-        header.format(count=spectrum_list_count, ms_cv_version=MS_CV_VERSION)
+        header.format(
+            count=spectrum_list_count,
+            ms_cv_version=MS_CV_VERSION,
+            source_file_params=source_file_params,
+        )
     ).encode("utf-8")
     offsets = []
     for position, spectrum in enumerate(spectra):
@@ -224,6 +358,12 @@ GZIP_HEADER_LENGTH = 10
 """Bytes in a gzip member header without optional fields (RFC 1952)."""
 
 
+def _scan_number(native_id):
+    """The digits at the end of a native ID (a string), or None."""
+    match = re.search(r"=([0-9]+)$", native_id)
+    return match.group(1) if match else None
+
+
 def _indexed_gzip(document, spectrum_starts, spectra):
     """``document`` as an indexed gzip file in the GSGR format.
 
@@ -234,6 +374,10 @@ def _indexed_gzip(document, spectrum_starts, spectra):
     - one gzip member per block: ``Head`` (everything before the first
       spectrum), one per spectrum, keyed by its scan number, and ``junk``
       (everything after the last spectrum);
+    - when a scan number repeats, the index keeps only the last spectrum with
+      it, as ``index_gzip`` does;
+    - a spectrum whose native ID has no number at the end gets a block but no
+      index entry. ``index_gzip`` can't convert such a file at all;
     - the first member's header carries the index in its comment field
       (FCOMMENT set): ``FU\x01``, the identifier and offset widths, then
       each identifier and the file offset of its block's deflate data,
@@ -247,7 +391,7 @@ def _indexed_gzip(document, spectrum_starts, spectra):
     boundaries = [0, *spectrum_starts, spectrum_end, len(document)]
     identifiers = [
         "Head",
-        *(spectrum.native_id.rsplit("=", 1)[1] for spectrum in spectra),
+        *(_scan_number(spectrum.native_id) for spectrum in spectra),
         "junk",
     ]
     blocks = [document[start:end] for start, end in itertools.pairwise(boundaries)]
@@ -268,7 +412,8 @@ def _indexed_gzip(document, spectrum_starts, spectra):
     # The comment's length doesn't depend on the offset values (fixed width),
     # so the first member's header length is known before the offsets are:
     # magic bytes and version (3), the two widths (2), the entries, b"\x00".
-    comment_length = 3 + 2 + len(blocks) * 2 * GSGR_WIDTH + 1
+    indexed = {identifier for identifier in identifiers if identifier is not None}
+    comment_length = 3 + 2 + len(indexed) * 2 * GSGR_WIDTH + 1
     position = GZIP_HEADER_LENGTH + comment_length
     offsets = []
     bodies = []
@@ -277,10 +422,11 @@ def _indexed_gzip(document, spectrum_starts, spectra):
         body = member_body(block)
         bodies.append(body)
         position += GZIP_HEADER_LENGTH + len(body)
+    index = {i: o for i, o in zip(identifiers, offsets) if i is not None}
     comment = (
         b"FU\x01"
         + bytes([GSGR_WIDTH, GSGR_WIDTH])
-        + b"".join(pad(i) + pad(o) for i, o in zip(identifiers, offsets))
+        + b"".join(pad(i) + pad(o) for i, o in index.items())
         + b"\x00"
     )
     assert len(comment) == comment_length
@@ -349,8 +495,7 @@ _HEADER = """\
       </fileContent>
       <sourceFileList count="1">
         <sourceFile id="RAW1" name="synthetic.raw" location="file:///synthetic">
-          <cvParam cvRef="MS" accession="MS:1000768" name="Thermo nativeID format"/>
-          <cvParam cvRef="MS" accession="MS:1000563" name="Thermo RAW format"/>
+{source_file_params}
         </sourceFile>
       </sourceFileList>
     </fileDescription>

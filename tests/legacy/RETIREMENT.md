@@ -103,3 +103,13 @@ their checksum changed).
 | Legacy test | Covered by |
 | --- | --- |
 | `test_get_spec_count` | `test_spectrum_count_is_the_count_declared_in_the_header`, which tells the header count from the spectra in the file |
+
+## Access journeys over native ID formats (#446)
+
+The journeys in `tests/journeys/access_test.py` also run over every native ID
+format the generator writes. Access by scan number runs only on the formats where
+it is unique.
+
+No legacy test is replaced. `test_read_custom_regex` in `main_reader_test.py`
+also reads custom native IDs, but it tests `Reader(index_regex=...)`, which the
+journeys don't use.
