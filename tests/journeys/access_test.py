@@ -34,57 +34,8 @@ from typing import NamedTuple
 import pytest
 
 import pymzml
+from generator.expected_native_ids import NATIVE_IDS
 from generator.mzml import MZML_INDEX_STATES, NATIVE_ID_FORMATS, write_mzml
-
-# The native IDs of the generated file in file order, by native ID format,
-# written out instead of taken from the generator so that the tests don't share
-# its assumptions.
-NATIVE_IDS = {
-    "thermo": [
-        "controllerType=0 controllerNumber=1 scan=1",
-        "controllerType=0 controllerNumber=1 scan=2",
-        "controllerType=0 controllerNumber=1 scan=3",
-        "controllerType=0 controllerNumber=1 scan=4",
-        "controllerType=0 controllerNumber=1 scan=5",
-    ],
-    "thermo_two_controllers": [
-        "controllerType=0 controllerNumber=1 scan=1",
-        "controllerType=0 controllerNumber=1 scan=2",
-        "controllerType=0 controllerNumber=1 scan=3",
-        "controllerType=4 controllerNumber=1 scan=1",
-        "controllerType=4 controllerNumber=1 scan=2",
-    ],
-    "wiff": [
-        "sample=1 period=1 cycle=1 experiment=1",
-        "sample=1 period=1 cycle=1 experiment=2",
-        "sample=1 period=1 cycle=2 experiment=1",
-        "sample=1 period=1 cycle=2 experiment=2",
-        "sample=1 period=1 cycle=3 experiment=1",
-    ],
-    "bruker_tdf": [
-        "frame=1 scan=1",
-        "frame=1 scan=2",
-        "frame=2 scan=1",
-        "frame=2 scan=2",
-        "frame=3 scan=1",
-    ],
-    "waters": [
-        "function=1 process=0 scan=1",
-        "function=2 process=0 scan=1",
-        "function=1 process=0 scan=2",
-        "function=2 process=0 scan=2",
-        "function=1 process=0 scan=3",
-    ],
-    "scan_number_only": ["scan=1", "scan=2", "scan=3", "scan=4", "scan=5"],
-    "peak_list": ["index=0", "index=1", "index=2", "index=3", "index=4"],
-    "custom": [
-        "CustomID=1 suffix",
-        "CustomID=2 suffix",
-        "CustomID=3 suffix",
-        "CustomID=4 suffix",
-        "CustomID=5 suffix",
-    ],
-}
 
 assert set(NATIVE_IDS) == set(NATIVE_ID_FORMATS), "a native ID format has no journeys"
 
@@ -190,7 +141,7 @@ MALFORMED_INDEX_NATIVE_ID_FAILURES = {
     for variant_id, variant in VARIANTS.items()
     if variant.container == "plain"
     and variant.mzml_index == "malformed"
-    and variant.native_id_format in ("wiff", "peak_list", "custom")
+    and "scan=" not in NATIVE_IDS[variant.native_id_format][0]
 }
 
 
@@ -199,7 +150,8 @@ def _scan_number_issue(variant):
 
     Without an mzML index, the built offset table isn't used for integer keys
     (#357). For ``index=`` native IDs the mzML index isn't used for them either,
-    valid or not (#500). Otherwise the offset in a malformed index is trusted and
+    valid or not, and the search that replaces it fails in files as small as
+    these (#500). Otherwise the offset in a malformed index is trusted and
     the wrong spectrum returned (#492). The first spectrum is always found, so
     only later scan numbers fail.
     """
@@ -313,8 +265,9 @@ def test_iteration_after_access_by_scan_number_yields_every_spectrum(
 ):
     """Characterisation because the access step relies on integer = scan number.
 
-    An integer key is looked up in the mzML index, a native ID string with a
-    scan number is not, so this takes a different path than the native-ID
+    With ``scan=`` native IDs an integer key is looked up in the mzML index and
+    a native ID string is searched for in the file; with ``index=`` it is the
+    other way round. Either way this takes a different path than the native-ID
     journey above.
     """
     synthetic = synthetic_with_scan_numbers

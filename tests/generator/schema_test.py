@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
+from generator.expected_native_ids import NATIVE_IDS
 from generator.mzml import NATIVE_ID_FORMATS, write_mzml
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
@@ -128,7 +129,7 @@ def test_malformed_index_points_every_entry_at_the_first_spectrum(
     ("mzml_index", "schema_valid"),
     [("present", True), ("absent", True), ("malformed", False)],
 )
-def test_only_a_malformed_index_is_labelled_as_broken(
+def test_only_a_malformed_index_state_is_labelled_as_broken(
     tmp_path, mzml_index, schema_valid
 ):
     synthetic = write_mzml(tmp_path, mzml_index=mzml_index)
@@ -142,81 +143,38 @@ def test_unknown_index_state_is_rejected(tmp_path):
         write_mzml(tmp_path, mzml_index="missing")
 
 
-# The native IDs of each format in file order and the PSI-MS term the file
-# declares, written out from the PSI-MS definitions (children of MS:1000767)
-# instead of taken from the generator.
-NATIVE_ID_FORMAT_CASES = {
-    "thermo": (
-        "MS:1000768",
-        [f"controllerType=0 controllerNumber=1 scan={n}" for n in (1, 2, 3, 4, 5)],
-    ),
-    "thermo_two_controllers": (
-        "MS:1000768",
-        [
-            "controllerType=0 controllerNumber=1 scan=1",
-            "controllerType=0 controllerNumber=1 scan=2",
-            "controllerType=0 controllerNumber=1 scan=3",
-            "controllerType=4 controllerNumber=1 scan=1",
-            "controllerType=4 controllerNumber=1 scan=2",
-        ],
-    ),
-    "wiff": (
-        "MS:1000770",
-        [
-            "sample=1 period=1 cycle=1 experiment=1",
-            "sample=1 period=1 cycle=1 experiment=2",
-            "sample=1 period=1 cycle=2 experiment=1",
-            "sample=1 period=1 cycle=2 experiment=2",
-            "sample=1 period=1 cycle=3 experiment=1",
-        ],
-    ),
-    "bruker_tdf": (
-        "MS:1002818",
-        [
-            "frame=1 scan=1",
-            "frame=1 scan=2",
-            "frame=2 scan=1",
-            "frame=2 scan=2",
-            "frame=3 scan=1",
-        ],
-    ),
-    "waters": (
-        "MS:1000769",
-        [
-            "function=1 process=0 scan=1",
-            "function=2 process=0 scan=1",
-            "function=1 process=0 scan=2",
-            "function=2 process=0 scan=2",
-            "function=1 process=0 scan=3",
-        ],
-    ),
-    "scan_number_only": ("MS:1000776", [f"scan={n}" for n in (1, 2, 3, 4, 5)]),
-    "peak_list": ("MS:1000774", [f"index={n}" for n in (0, 1, 2, 3, 4)]),
-    "custom": ("MS:1000824", [f"CustomID={n} suffix" for n in (1, 2, 3, 4, 5)]),
+# The PSI-MS native ID format each file declares.
+NATIVE_ID_FORMAT_ACCESSIONS = {
+    "thermo": "MS:1000768",
+    "thermo_two_controllers": "MS:1000768",
+    "wiff": "MS:1000770",
+    "bruker_tdf": "MS:1002818",
+    "waters": "MS:1000769",
+    "scan_number_only": "MS:1000776",
+    "peak_list": "MS:1000774",
+    "custom": "MS:1000824",
 }
 
 
-def test_every_native_id_format_has_a_case():
-    assert set(NATIVE_ID_FORMAT_CASES) == set(NATIVE_ID_FORMATS)
+def test_every_native_id_format_has_expected_values():
+    assert set(NATIVE_IDS) == set(NATIVE_ID_FORMATS)
+    assert set(NATIVE_ID_FORMAT_ACCESSIONS) == set(NATIVE_ID_FORMATS)
 
 
-@pytest.mark.parametrize("native_id_format", NATIVE_ID_FORMAT_CASES)
-def test_file_holds_the_native_ids_of_its_format(tmp_path, native_id_format):
-    accession, native_ids = NATIVE_ID_FORMAT_CASES[native_id_format]
+@pytest.mark.parametrize("native_id_format", NATIVE_ID_FORMATS)
+def test_file_declares_its_native_id_format(tmp_path, native_id_format):
     synthetic = write_mzml(tmp_path, native_id_format=native_id_format)
 
     document = etree.fromstring(synthetic.content)
 
-    spectra = document.findall(".//mzml:spectrum", MZML_NS)
-    assert [spectrum.get("id") for spectrum in spectra] == native_ids
     source_file_terms = [
         param.get("accession")
         for param in document.iterfind(".//mzml:sourceFile/mzml:cvParam", MZML_NS)
     ]
-    assert accession in source_file_terms
+    assert NATIVE_ID_FORMAT_ACCESSIONS[native_id_format] in source_file_terms
 
 
-@pytest.mark.parametrize("native_id_format", NATIVE_ID_FORMAT_CASES)
+@pytest.mark.parametrize("native_id_format", NATIVE_ID_FORMATS)
 def test_only_custom_native_ids_break_the_schema(
     tmp_path, indexed_mzml_schema, native_id_format
 ):

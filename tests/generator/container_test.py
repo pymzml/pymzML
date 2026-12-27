@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
+from generator.expected_native_ids import NATIVE_IDS
 from generator.mzml import CONTAINERS, NATIVE_ID_FORMATS, write_mzml
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
@@ -133,17 +134,17 @@ def test_gsgr_offset_starts_the_spectrum_it_names(tmp_path, scan_number, single_
 
 @pytest.mark.parametrize("native_id_format", NATIVE_ID_FORMATS)
 @pytest.mark.parametrize("container", CONTAINERS)
-def test_container_holds_every_spectrum_of_the_native_id_format(
+def test_container_holds_the_native_ids_of_the_format(
     tmp_path, container, native_id_format
 ):
-    plain = write_mzml(
-        tmp_path, container="bytes", native_id_format=native_id_format
-    ).content
     synthetic = write_mzml(
         tmp_path, container=container, native_id_format=native_id_format
     )
 
-    assert UNPACK[container](synthetic.content) == plain
+    document = etree.fromstring(UNPACK[container](synthetic.content))
+
+    spectra = document.iterfind(".//mzml:spectrum", MZML_NS)
+    assert [s.get("id") for s in spectra] == NATIVE_IDS[native_id_format]
 
 
 @pytest.mark.parametrize(

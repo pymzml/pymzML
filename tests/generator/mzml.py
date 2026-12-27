@@ -125,6 +125,7 @@ NATIVE_ID_FORMATS = {
     # Follows no PSI-MS format and has no number at the end. The mzML schema
     # wants ``key=value`` pairs only, so ``suffix`` also makes the file invalid;
     # such files exist (tests/data/Manuels_custom_ids.mzML looks like this).
+    # PSI-MS has no term for them; "no nativeID format" is the closest one.
     "custom": NativeIdFormat(
         native_ids=tuple(f"CustomID={number} suffix" for number in range(1, 6)),
         id_format_term=("MS:1000824", "no nativeID format"),
@@ -259,17 +260,13 @@ def write_mzml(
         name = "synthetic.mzML.gz"
         content = _indexed_gzip(document, spectrum_starts, spectra)
     elif container == "bytes":
-        return SyntheticFile(
-            path=None,
-            content=document,
-            spectra=spectra,
-            mzml_index=mzml_index,
-            native_id_format=native_id_format,
-        )
+        name, content = None, document
     else:
         raise ValueError(f"unknown container: {container!r}")
-    path = Path(directory) / name
-    path.write_bytes(content)
+    path = None
+    if name is not None:
+        path = Path(directory) / name
+        path.write_bytes(content)
     return SyntheticFile(
         path=path,
         content=content,
@@ -358,7 +355,7 @@ GZIP_HEADER_LENGTH = 10
 """Bytes in a gzip member header without optional fields (RFC 1952)."""
 
 
-def _scan_number(native_id):
+def _gsgr_identifier(native_id):
     """The digits at the end of a native ID (a string), or None."""
     match = re.search(r"=([0-9]+)$", native_id)
     return match.group(1) if match else None
@@ -391,7 +388,7 @@ def _indexed_gzip(document, spectrum_starts, spectra):
     boundaries = [0, *spectrum_starts, spectrum_end, len(document)]
     identifiers = [
         "Head",
-        *(_scan_number(spectrum.native_id) for spectrum in spectra),
+        *(_gsgr_identifier(spectrum.native_id) for spectrum in spectra),
         "junk",
     ]
     blocks = [document[start:end] for start, end in itertools.pairwise(boundaries)]

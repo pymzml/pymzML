@@ -82,14 +82,16 @@ suites run side by side:
     mzML index present, absent or malformed) and checks its own output against
     the mzML 1.1 schema (``lxml``, a test-only dependency).
     ``native_id_format=`` picks one of the native ID formats in
-    ``NATIVE_ID_FORMATS`` (Thermo with one or two controllers, WIFF, Bruker TDF,
-    Waters, scan number only, ``index=`` for peak lists, and custom). A format
-    added there also needs its native IDs in the journeys. Deliberately broken
-    files (a malformed mzML index, custom native IDs) are labelled
-    ``synthetic.schema_valid == False`` and exempt from schema validation. ``spectrum_list_count=`` writes
-    a header count that differs from the spectra in the file. Open the result
-    with ``Reader(synthetic.source())``, which is the path or, for bytes, a new
-    ``io.BytesIO``. Prefer a generated file to a new file in ``tests/data``.
+    ``NATIVE_ID_FORMATS`` (Thermo with one or two controllers, WIFF, Bruker
+    TDF, Waters, scan number only, ``index=`` for peak lists, and custom). A
+    format added there also needs its native IDs in ``expected_native_ids.py``
+    and its PSI-MS term in ``schema_test.py``. Deliberately broken files (a
+    malformed mzML index, custom native IDs) are labelled
+    ``synthetic.schema_valid == False`` and exempt from schema validation.
+    ``spectrum_list_count=`` writes a header count that differs from the
+    spectra in the file. Open the result with ``Reader(synthetic.source())``,
+    which is the path or, for bytes, a new ``io.BytesIO``. Prefer a generated
+    file to a new file in ``tests/data``.
   * ``tests/journeys/`` reads those files through the public API (``Reader``,
     ``Spectrum``, ``Chromatogram``). Every access asserts that the returned
     spectrum has the native ID that was asked for. Each journey test carries
