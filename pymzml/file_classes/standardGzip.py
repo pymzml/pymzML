@@ -83,27 +83,35 @@ class StandardGzip(object):
         """
         old_pos = self.file_handler.tell()
         self.file_handler.seek(0, 0)
-        mzml_iter = iter(iterparse(self.file_handler, events=["end"]))
-        while True:
-            event, element = next(mzml_iter)
-            if event == "end":
-                if element.tag.endswith("}spectrum"):
-                    if (
-                        int(
-                            regex_patterns.SPECTRUM_ID_PATTERN.search(
-                                element.get("id")
-                            ).group(1)
-                        )
-                        == identifier
-                    ):
-                        self.file_handler.seek(old_pos, 0)
-                        return spec.Spectrum(element, measured_precision=5e-6)
-                elif element.tag.endswith("}chromatogram"):
-                    if element.get("id") == identifier:
-                        self.file_handler.seek(old_pos, 0)
-                        return chromatogram.Chromatogram(
-                            element, measured_precision=5e-6
-                        )
+        try:
+            mzml_iter = iter(iterparse(self.file_handler, events=["end"]))
+            while True:
+                event, element = next(mzml_iter)
+                if event == "end":
+                    if element.tag.endswith("}spectrum"):
+                        element_id = element.get("id")
+                        if isinstance(identifier, str):
+                            matched = element_id == identifier
+                        else:
+                            match = (
+                                regex_patterns.SPECTRUM_ID_PATTERN.search(element_id)
+                                if element_id is not None
+                                else None
+                            )
+                            matched = (
+                                match is not None
+                                and bool(match.group(1))
+                                and int(match.group(1)) == identifier
+                            )
+                        if matched:
+                            return spec.Spectrum(element, measured_precision=5e-6)
+                    elif element.tag.endswith("}chromatogram"):
+                        if element.get("id") == identifier:
+                            return chromatogram.Chromatogram(
+                                element, measured_precision=5e-6
+                            )
+        finally:
+            self.file_handler.seek(old_pos, 0)
 
 
 if __name__ == "__main__":
