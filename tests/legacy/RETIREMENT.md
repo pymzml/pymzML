@@ -158,3 +158,21 @@ new tests check that what it writes can be read.
 | `test_allocate_index_bytes`, `test_write_index` | `test_every_spectrum_is_read_back_by_scan_number`, which needs the reserved space and the index to be right |
 | `test_write_gen_header_no_index`, `test_write_data`, `test_add_data` | `test_iteration_yields_every_spectrum_once_in_file_order[thermo]`, which decompresses every block with the standard library, checksums included. The XFL and OS bytes are not covered |
 | `test_init` | nothing: it only checks attributes set in the constructor |
+
+## Decoding through the reader (#450)
+
+New tests: `tests/journeys/decoding_test.py`, which reads generated spectra with
+known arrays back through `Spectrum`, as 32-bit and 64-bit floats, uncompressed
+and zlib-compressed.
+
+### `main_spec_test.py`: keep (other tests not mapped yet)
+
+| Legacy test | Covered by |
+| --- | --- |
+| `test_decode_to_numpy` | `test_mz_and_intensity_arrays_are_the_arrays_written[32bit-none]`, through the public API |
+| `test_peaks` | `test_raw_peaks_pair_the_arrays_written` |
+| `test_mz`, `test_i` | reading: `test_mz_and_intensity_arrays_are_the_arrays_written`. Setting `mz` and `i`, the only thing they assert, is not covered yet |
+
+### `utils_decoder_test.py`: can be deleted
+
+Every test in it is commented out.
