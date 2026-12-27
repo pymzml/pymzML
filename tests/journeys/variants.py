@@ -107,8 +107,8 @@ def _bytes_issue(variant):
     """Why journeys fail on in-memory bytes.
 
     Without an mzML index, bytes opened with build_index_from_scratch=True
-    fail on the first read (#491). With CRLF line endings that hides another
-    bug: the text stream turns CRLF into LF, so the lengths counted in bytes are
+    fail on the first read (#491). With CRLF line endings that hides #513:
+    the text stream turns CRLF into LF, so the lengths counted in bytes are
     too long, and access through the built offset table would raise ParseError.
     Single-line bytes fail as soon as the reader opens them (#370), before any
     of the other bugs is reached.
