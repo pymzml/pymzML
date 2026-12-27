@@ -10,9 +10,8 @@ import zlib
 import pytest
 from lxml import etree
 
+from generator.container_test import MZML_NS
 from generator.mzml import COMPRESSIONS, PRECISIONS, write_mzml
-
-MZML_NS = {"mzml": "http://psi.hupo.org/ms/mzml"}
 
 # The same two peaks in each of the five spectra.
 PEAKS = [((1.0, 2.5), (2.5, 1.0))] * 5
@@ -79,9 +78,10 @@ def test_arrays_are_uncompressed_64_bit_floats_by_default(tmp_path):
     assert default.content == explicit.content
 
 
-def test_value_that_32_bits_cannot_hold_is_rejected(tmp_path):
+@pytest.mark.parametrize("value", [0.1, 1e300], ids=["inexact", "too_large"])
+def test_value_that_32_bits_cannot_hold_is_rejected(tmp_path, value):
     """Otherwise the file would hold other values than ``spectra`` says."""
-    peaks = [((0.1,), (1.0,))] * 5
+    peaks = [((value,), (1.0,))] * 5
 
     with pytest.raises(ValueError, match="32-bit float"):
         write_mzml(tmp_path, precision=32, peaks=peaks)

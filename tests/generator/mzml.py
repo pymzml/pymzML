@@ -323,8 +323,9 @@ def write_mzml(
         gsgr_index (str): one of :data:`GSGR_INDEX_STATES`. Only the
             ``"indexed_gzip"`` container has a GSGR index to malform.
         precision (int): one of :data:`PRECISIONS`, the bits per float in every
-            binary array. With 32, every value must be one that a 32-bit float
-            holds exactly, so that the file holds what ``spectra`` says.
+            binary array. With 32, every value (also the TIC's sums, with
+            ``chromatograms``) must be one that a 32-bit float holds exactly,
+            so that the file holds what ``spectra`` says.
         compression (str): one of :data:`COMPRESSIONS`, for every binary array.
         peaks (sequence or None): the m/z array and the intensity array of each
             spectrum, in file order, one pair per native ID. Defaults to three
@@ -613,8 +614,12 @@ def _indexed_gzip(
 def _encode(values, encoding):
     """``values`` as the text of a ``binary`` element."""
     layout = f"<{len(values)}{'f' if encoding.precision == 32 else 'd'}"
-    data = struct.pack(layout, *values)
-    if struct.unpack(layout, data) != tuple(values):
+    try:
+        data = struct.pack(layout, *values)
+        exact = struct.unpack(layout, data) == tuple(values)
+    except OverflowError:
+        exact = False
+    if not exact:
         _accession, name = PRECISIONS[encoding.precision]
         raise ValueError(f"not every value fits a {name} exactly: {values}")
     if encoding.compression == "zlib":

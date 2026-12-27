@@ -5,8 +5,8 @@ The arrays below are the input of the generator, which writes them as 32-bit or
 file variant, so the journey runs on one plain file per encoding.
 
 Arrays are compared after ``tolist()``, which gives Python floats. Comparing NumPy
-floats instead would hide lost precision: NumPy rounds a Python float to 32 bits
-before it compares it with a 32-bit one.
+scalars instead could hide lost precision: NumPy 2 rounds a Python float to 32
+bits before it compares it with a 32-bit scalar.
 """
 
 import pytest
@@ -17,10 +17,9 @@ from generator.mzml import COMPRESSIONS, write_mzml
 from journeys.variants import native_id
 
 # The m/z and intensity arrays of each spectrum, by float precision. Lengths
-# differ, and no intensity array is sorted unless it holds a single value.
+# differ, and no intensity array of several values is in ascending order.
 PEAKS = {
-    # Values a 32-bit float holds exactly: sums of a few powers of two, up to
-    # the largest 24-bit integer.
+    # Values a 32-bit float holds exactly: at most 24 significant bits.
     32: [
         ([100.5, 445.125, 1999.9375], [7.0, 16777215.0, 0.0009765625]),
         ([350.25], [12.5]),
