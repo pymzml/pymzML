@@ -14,12 +14,24 @@ jobs:
       - name: run black
         run: black --check pymzml
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      # A failure on one operating system must not hide the others' results.
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.13", "3.14"]
-        # full: all optional dependencies; minimal: none, optional tests skip
-        tox_env: ["py", "minimal"]
+        # py: all optional dependencies; minimal: none, optional tests skip
+        tox_env: ["py", "no_deconvolution", "minimal"]
+        # ms_deisotope has no wheels and builds numpy from source (#467), so
+        # Windows and macOS run with every optional dependency but that one.
+        exclude:
+          - os: ubuntu-latest
+            tox_env: no_deconvolution
+          - os: windows-latest
+            tox_env: py
+          - os: macos-latest
+            tox_env: py
     steps:
       - uses: actions/checkout@v7
       - name: Setup Python

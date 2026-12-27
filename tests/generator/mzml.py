@@ -10,8 +10,7 @@ is present, absent or malformed (issue #445), and the native IDs follow one of
 :data:`NATIVE_ID_FORMATS` (issue #446). The GSGR index of an indexed gzip file is
 valid or malformed (issue #449). A file holds chromatograms, including a TIC, on
 request (issue #448). Binary arrays are 32-bit or 64-bit floats, uncompressed or
-zlib-compressed (issue #450). Every file has LF line endings; the other line endings of
-the variant grid in issue #441 are added when tests need them.
+zlib-compressed (issue #450). Lines end in LF or CRLF (issue #447).
 
 A deliberately broken file (a malformed mzML index, or custom native IDs) is
 labelled with ``SyntheticFile.schema_valid`` false and is exempt from schema
@@ -50,6 +49,9 @@ GSGR_INDEX_STATES = ("valid", "malformed")
 index: it has the same entries as a valid one, but every offset is that of the first
 spectrum's block. The blocks themselves are intact.
 """
+
+LINE_ENDINGS = {"lf": "\n", "crlf": "\r\n"}
+"""Every line ending :func:`write_mzml` writes, by name."""
 
 PRECISIONS = {
     32: ("MS:1000521", "32-bit float"),
@@ -208,6 +210,8 @@ class SyntheticFile:
     ``mzml_index`` is one of :data:`MZML_INDEX_STATES`, ``native_id_format``
     one of :data:`NATIVE_ID_FORMATS`. ``gsgr_index`` is one of
     :data:`GSGR_INDEX_STATES`, and means something for ``"indexed_gzip"`` only.
+    ``line_ending`` is one of :data:`LINE_ENDINGS`, and means nothing for a
+    single-line document.
     """
 
     path: Path | None
@@ -217,6 +221,7 @@ class SyntheticFile:
     native_id_format: str = "thermo"
     chromatograms: tuple[SyntheticChromatogram, ...] = ()
     gsgr_index: str = "valid"
+    line_ending: str = "lf"
 
     @property
     def schema_valid(self):
@@ -302,6 +307,7 @@ def write_mzml(
     precision=64,
     compression="none",
     peaks=None,
+    line_ending="lf",
 ):
     """Write an mzML file into ``directory``.
 
@@ -330,6 +336,8 @@ def write_mzml(
         peaks (sequence or None): the m/z array and the intensity array of each
             spectrum, in file order, one pair per native ID. Defaults to three
             peaks per spectrum.
+        line_ending (str): one of :data:`LINE_ENDINGS`, for every line of the
+            mzML document. A ``single_line`` document has none to choose.
 
     Returns:
         SyntheticFile: the path written, the file's bytes, the spectra and the
@@ -347,6 +355,10 @@ def write_mzml(
         raise ValueError(f"unknown precision: {precision!r}")
     if compression not in COMPRESSIONS:
         raise ValueError(f"unknown compression: {compression!r}")
+    if line_ending not in LINE_ENDINGS:
+        raise ValueError(f"unknown line ending: {line_ending!r}")
+    if single_line and line_ending != "lf":
+        raise ValueError("a single-line document has no line endings")
     id_format = NATIVE_ID_FORMATS[native_id_format]
     native_ids = id_format.native_ids
     if peaks is None:
@@ -367,6 +379,7 @@ def write_mzml(
         encoding=Encoding(precision, compression),
         single_line=single_line,
         mzml_index=mzml_index,
+        line_ending=line_ending,
     )
     if container == "plain":
         name, content = "synthetic.mzML", document
@@ -398,6 +411,7 @@ def write_mzml(
         native_id_format=native_id_format,
         chromatograms=written_chromatograms,
         gsgr_index=gsgr_index,
+        line_ending=line_ending,
     )
 
 
@@ -418,18 +432,22 @@ def _mzml_document(
     encoding,
     single_line=False,
     mzml_index="present",
+    line_ending="lf",
 ):
     """The mzML document, and the byte offsets of its spectra and chromatograms.
 
     With ``single_line``, every line break and all indentation are left
     out, so the whole document is one line (as some converters write it,
-    issue #370). Offsets and checksum are computed on the bytes as written.
+    issue #370); otherwise every line ends in ``line_ending``. Offsets and
+    checksum are computed on the bytes as written.
     Without an mzML index (``mzml_index="absent"``) the root element is
     ``mzML``; otherwise it is ``indexedmzML``, followed by the index.
     """
 
     def layout(text):
-        return re.sub(r"^ +|\n *", "", text) if single_line else text
+        if single_line:
+            return re.sub(r"^ +|\n *", "", text)
+        return text.replace("\n", LINE_ENDINGS[line_ending])
 
     indexed = mzml_index != "absent"
     header = _HEADER if indexed else _UNINDEXED_HEADER

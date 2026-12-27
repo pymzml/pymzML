@@ -10,8 +10,8 @@ gzip (with a GSGR index) and in-memory bytes, the last also as a single-line
 document (#370). Each container is read with the mzML index present, absent
 and malformed (issue #445); see ``open_reader`` in ``variants.py`` for how each
 is opened. Indexed gzip files are also read with a malformed GSGR index (issue
-#449). All of that is repeated for every native ID format (issue #446).
-Every variant has LF line endings.
+#449). All of that is repeated for every native ID format (issue #446), and with LF
+and CRLF line endings (issue #447), except that a single-line document has none.
 
 Access by scan number runs only on the formats where that number is unique
 (:data:`SCAN_NUMBERS`). What an integer key should mean for WIFF, Bruker TDF,
