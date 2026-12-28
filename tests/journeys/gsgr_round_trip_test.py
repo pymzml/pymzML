@@ -203,9 +203,9 @@ def test_file_with_non_ascii_text_is_read_back(tmp_path):
     assert native_ids == THERMO_IDS
 
 
-@known_bug("#510", raises=ValueError)
 @pytest.mark.characterisation
-def test_scan_numbers_out_of_order_are_read_back(tmp_path):
+@pytest.mark.parametrize("scan, position", [(1, 1), (2, 0), (5, 4)])
+def test_scan_numbers_out_of_order_are_read_back(tmp_path, scan, position):
     """The scan numbers in the file are 2, 1, 3, 4, 5."""
     synthetic = write_mzml(tmp_path, mzml_index="absent")
     replace_in_file(synthetic, 'scan=1"', 'scan=first"')
@@ -214,10 +214,21 @@ def test_scan_numbers_out_of_order_are_read_back(tmp_path):
     converted = convert(synthetic)
 
     with pymzml.run.Reader(converted) as reader:
-        spectrum = reader[1]
+        spectrum = reader[scan]
 
-    assert native_id(spectrum) == THERMO_IDS[0]
-    assert list(spectrum.mz) == PEAKS[1].mz
+    assert native_id(spectrum) == THERMO_IDS[scan - 1]
+    assert list(spectrum.mz) == PEAKS[position].mz
+    assert list(spectrum.i) == PEAKS[position].intensity
+
+
+@pytest.mark.characterisation
+def test_duplicate_offsets_do_not_return_another_spectrum(tmp_path):
+    synthetic = write_mzml(tmp_path, container="indexed_gzip", gsgr_index="malformed")
+
+    with pymzml.run.Reader(synthetic.source()) as reader:
+        with pytest.raises(ValueError, match="share offset"):
+            reader[5]
+        assert [native_id(spectrum) for spectrum in reader] == THERMO_IDS
 
 
 def damage_second_member(path):
