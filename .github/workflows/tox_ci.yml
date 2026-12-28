@@ -58,5 +58,5 @@ jobs:
       - name: Check the installed wheel
         run: >-
           uv run --isolated --no-project --no-build
-          --with dist/*.whl --with pytest
+          --with dist/*.whl --with "pytest==9.2.0"
           pytest --installed-package tests/installed_package tests/journeys
