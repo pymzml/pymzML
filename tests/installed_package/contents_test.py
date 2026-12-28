@@ -15,6 +15,14 @@ import pymzml
 
 CHECKOUT = Path(__file__).parents[2]
 
+OBO_FILES = "pymzml/obo/psi-ms-*.obo.gz"
+TEST_CODE = (
+    "**/tests/**",
+    "**/test_*.py",
+    "**/*_test.py",
+    "**/conftest.py",
+)
+
 # Example data for pymzml/utils/read_moby_dick.py (docs: "Moby Dick as indexed Gzip").
 EXAMPLE_DATA = {"pymzml/utils/Moby_Dick_indexed.gz"}
 
@@ -39,9 +47,11 @@ def in_checkout(pattern):
 
 def is_expected(path):
     path = PurePosixPath(path)
+    if any(path.full_match(pattern) for pattern in TEST_CODE):
+        return False
     return (
         path.full_match("pymzml/**/*.py")
-        or path.full_match("pymzml/obo/psi-ms-*.obo.gz")
+        or path.full_match(OBO_FILES)
         or path.as_posix() in EXAMPLE_DATA
     )
 
@@ -57,7 +67,7 @@ def test_every_module_is_installed(installed):
 
 
 def test_every_obo_file_is_installed(installed):
-    assert in_checkout("pymzml/obo/*.obo.gz") - installed == set()
+    assert in_checkout(OBO_FILES) - installed == set()
 
 
 def test_no_test_data_or_stray_files_are_installed(installed):

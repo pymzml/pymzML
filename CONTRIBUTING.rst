@@ -199,7 +199,8 @@ A test that cannot fail must never be merged. Reviewers check every new test for
   that turns a crash into a skip).
 * Only the public API (``Reader``, ``Spectrum``, ``Chromatogram``), no private
   methods or attributes. The agreed exceptions: MS-Numpress codec tests against
-  the reference vectors, the check of the bundled OBO files, ``index_gzip`` to
+  the reference vectors, the check of the bundled OBO files, the file list of the
+  installed wheel in ``tests/installed_package/``, ``index_gzip`` to
   write the files for the GSGR round trip, and the test suite's own synthetic file generator. Tests read the full native ID from
   ``element.get("id")`` of a ``Spectrum`` or ``Chromatogram``, because neither
   has an accessor for it (``Spectrum.ID`` is only the scan number).
