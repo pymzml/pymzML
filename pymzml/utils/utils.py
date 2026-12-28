@@ -42,8 +42,10 @@ def index_gzip(pathIn, pathOut, max_idx=10000, idx_len=8, verbose=False, comp_st
         pathOut (str): path were the index gzip will be created.
 
     Keyword Arguments:
-        max_idx (int): number of indexes which can be saved.
-        idx_len (int): character len of on key
+        max_idx (int): initial number of index entries to reserve. The index grows
+            if the file contains more blocks.
+        idx_len (int): initial identifier and offset widths. Each grows as needed,
+            up to the format limit of 255 bytes.
         verbose (boolean): print progress while parsing input.
         comp_str(int): compression strength of zlib compression,
             needs to  be 1 <= x <= 9
@@ -58,6 +60,7 @@ def index_gzip(pathIn, pathOut, max_idx=10000, idx_len=8, verbose=False, comp_st
         max_idx_len=idx_len,
         max_offset_len=idx_len,
         comp_str=comp_str,
+        auto_resize=True,
     ) as Writer:
         with fileOpen(pathIn, "rt") as Reader:
             data = ""
