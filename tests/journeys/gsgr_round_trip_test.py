@@ -40,10 +40,13 @@ def convert(synthetic, **kwargs):
 
 
 def replace_in_file(synthetic, old, new):
-    """Replace text that occurs once in the plain mzML file (without an index)."""
-    content = synthetic.path.read_bytes()
+    """Replace text that occurs once in an mzML file without an index."""
+    opener = gzip.open if synthetic.path.suffix == ".gz" else open
+    with opener(synthetic.path, "rb") as stream:
+        content = stream.read()
     assert content.count(old.encode()) == 1
-    synthetic.path.write_bytes(content.replace(old.encode(), new.encode()))
+    with opener(synthetic.path, "wb") as stream:
+        stream.write(content.replace(old.encode(), new.encode()))
 
 
 def known_bug(issue, raises):
@@ -189,15 +192,18 @@ def test_single_line_file_is_read_back_by_scan_number(tmp_path):
     assert native_id(spectrum) == THERMO_IDS[2]
 
 
-@known_bug("#509", raises=UnicodeEncodeError)
 @pytest.mark.contract
-def test_file_with_non_ascii_text_is_read_back(tmp_path):
-    """The source file is called ``run–1.raw``, in UTF-8 as the file declares."""
-    synthetic = write_mzml(tmp_path, mzml_index="absent")
-    replace_in_file(synthetic, "synthetic.raw", "run–1.raw")
+@pytest.mark.parametrize("container", ["plain", "gzip"])
+@pytest.mark.parametrize("name", ["Kösters.raw", "run–1.raw"])
+def test_file_with_non_ascii_text_is_read_back(tmp_path, container, name):
+    """The source name is UTF-8, including characters outside Latin-1 (#509)."""
+    synthetic = write_mzml(tmp_path, container=container, mzml_index="absent")
+    replace_in_file(synthetic, "synthetic.raw", name)
     converted = convert(synthetic)
 
     with pymzml.run.Reader(converted) as reader:
+        description = reader.info["file_description_element"]
+        assert description.find(".//{*}sourceFile").get("name") == name
         native_ids = [native_id(spectrum) for spectrum in reader]
 
     assert native_ids == THERMO_IDS

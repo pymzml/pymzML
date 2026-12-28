@@ -33,6 +33,15 @@ import re
 import gzip
 
 
+def _xml_lines(reader):
+    """Keep the original bytes, including CR, LF and CRLF line endings."""
+    for line in reader:
+        if b"\r" in line:
+            yield from line.splitlines(keepends=True)
+        else:
+            yield line
+
+
 def index_gzip(pathIn, pathOut, max_idx=10000, idx_len=8, verbose=False, comp_str=-1):
     """
     Convert an mzml file (can be gzipped) into an indexed, gzipped mzML file.
@@ -59,56 +68,52 @@ def index_gzip(pathIn, pathOut, max_idx=10000, idx_len=8, verbose=False, comp_st
         max_offset_len=idx_len,
         comp_str=comp_str,
     ) as Writer:
-        with fileOpen(pathIn, "rt") as Reader:
-            data = ""
-            for line in Reader:
-                if line.strip().startswith("</spectrum>"):
-                    data += line
-                    Writer.add_data(data, nativeID)
+        with fileOpen(pathIn, "rb") as Reader:
+            data = []
+            for number, line in enumerate(_xml_lines(Reader)):
+                if number == 0:
+                    match = regex_patterns.FILE_ENCODING_PATTERN.search(line)
+                    encoding = match.group("encoding").decode() if match else "utf-8"
+
+                # Decode only the index keys. The XML may contain non-ASCII
+                # metadata and byte offsets into the original document.
+                data.append(line)
+                tag = line.lstrip()
+                if tag.startswith(b"</spectrum>"):
+                    Writer.add_data(b"".join(data), nativeID)
                     if verbose:
                         print("NativeID : {0}".format(nativeID), end="\r")
-                    data = ""
-                elif line.strip().startswith("<spectrum "):
-                    data += line
-                    lineID = re.search(regex_patterns.SPECTRUM_TAG_PATTERN, line).group(
-                        "index"
-                    )
+                    data.clear()
+                elif tag.startswith(b"<spectrum "):
+                    match = regex_patterns.SPECTRUM_ID_PATTERN_SIMPLE.search(tag)
+                    lineID = match.group("id").decode(encoding)
                     nativeID = int(
                         regex_patterns.SPECTRUM_ID_PATTERN.search(lineID).group(1)
                     )
-
-                elif line.strip().startswith("<chromatogram "):
-                    data += line
-                    nativeID = re.search(
-                        regex_patterns.CHROMATOGRAM_ID_PATTERN, line
-                    ).group(1)
+                elif tag.startswith(b"<chromatogram "):
+                    match = regex_patterns.CHROMO_OPEN_PATTERN.search(tag)
+                    nativeID = match.group(1).decode(encoding)
                     print("found chromatogram")
-                elif line.strip().startswith("<spectrumL"):
-                    data += line
-                    Writer.add_data(data, "Head")
+                elif tag.startswith(b"<spectrumL"):
+                    Writer.add_data(b"".join(data), "Head")
                     if verbose:
                         print("NativeID :", "Head")
-                    data = ""
-                elif line.strip().startswith("<chromatogramL"):
-                    data += line
-                    Writer.add_data(data, "junk")
+                    data.clear()
+                elif tag.startswith(b"<chromatogramL"):
+                    Writer.add_data(b"".join(data), "junk")
                     if verbose:
                         print("NativeID :", "junk")
-                    data = ""
-                elif line.strip().startswith("</chromatogram>"):
-                    data += line
-                    Writer.add_data(data, nativeID)
+                    data.clear()
+                elif tag.startswith(b"</chromatogram>"):
+                    Writer.add_data(b"".join(data), nativeID)
                     if verbose:
                         print("found chromatogram")
                         print("NativeID: {0}".format(nativeID))
-                    data = ""
-                else:
-                    data += line
+                    data.clear()
             if data:
-                Writer.add_data(data, "tail")
+                Writer.add_data(b"".join(data), "tail")
                 if verbose:
                     print("NativeID :", "tail")
-        # print(Writer.index.items())
         Writer.write_index()
     return
 
