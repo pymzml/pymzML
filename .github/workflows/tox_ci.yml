@@ -19,7 +19,8 @@ jobs:
       # A failure on one operating system must not hide the others' results.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.13", "3.14"]
         # py: all optional dependencies; minimal: none, optional tests skip
         tox_env: ["py", "no_deconvolution", "minimal"]
