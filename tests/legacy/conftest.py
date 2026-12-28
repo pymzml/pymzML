@@ -3,7 +3,9 @@
 The modules in this folder are the test suite from before issue #441, kept
 running until the new suite covers their behaviour. Do not add tests here.
 The only edits made when moving them here repoint their data and OBO paths
-(one folder deeper); their tests and assertions are unchanged.
+(one folder deeper); their tests and assertions are unchanged. Since then,
+``numpress_spectrum_test.py`` closes its readers, because Windows can't delete a
+file that is still open (#447).
 
 Some legacy tests need an optional dependency but import it unguarded or fail
 at runtime without it. Instead of editing them, they are reported as skipped

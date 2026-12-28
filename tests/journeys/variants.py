@@ -18,7 +18,12 @@ import pytest
 
 import pymzml
 from generator.expected_native_ids import NATIVE_IDS
-from generator.mzml import GSGR_INDEX_STATES, MZML_INDEX_STATES, write_mzml
+from generator.mzml import (
+    GSGR_INDEX_STATES,
+    LINE_ENDINGS,
+    MZML_INDEX_STATES,
+    write_mzml,
+)
 
 
 def native_id(item):
@@ -42,6 +47,7 @@ class Variant(NamedTuple):
     mzml_index: str
     native_id_format: str
     gsgr_index: str
+    line_ending: str
 
 
 def _gsgr_index_states(container):
@@ -49,23 +55,31 @@ def _gsgr_index_states(container):
     return GSGR_INDEX_STATES if container == "indexed_gzip" else ("valid",)
 
 
-# Variant id -> variant. A file with an mzML index, a valid GSGR index and Thermo
-# native IDs from one controller keeps the container's id; the others add a
-# suffix for each difference, e.g. "gzip-index_absent-wiff" or
-# "indexed_gzip-gsgr_malformed".
+def _line_endings(single_line):
+    """A single-line document has no line endings to vary."""
+    return ("lf",) if single_line else tuple(LINE_ENDINGS)
+
+
+# Variant id -> variant. A file with an mzML index, a valid GSGR index, Thermo
+# native IDs from one controller and LF line endings keeps the container's id; the
+# others add a suffix for each difference, e.g. "gzip-index_absent-wiff",
+# "indexed_gzip-gsgr_malformed" or "plain-crlf".
 VARIANTS = {
     container_id
     + ("" if gsgr_index == "valid" else f"-gsgr_{gsgr_index}")
     + ("" if mzml_index == "present" else f"-index_{mzml_index}")
-    + ("" if native_id_format == "thermo" else f"-{native_id_format}"): Variant(
-        container, single_line, mzml_index, native_id_format, gsgr_index
+    + ("" if native_id_format == "thermo" else f"-{native_id_format}")
+    + ("" if line_ending == "lf" else f"-{line_ending}"): Variant(
+        container, single_line, mzml_index, native_id_format, gsgr_index, line_ending
     )
     for native_id_format in NATIVE_IDS
     for mzml_index in MZML_INDEX_STATES
     for container_id, (container, single_line) in CONTAINER_VARIANTS.items()
     for gsgr_index in _gsgr_index_states(container)
+    for line_ending in _line_endings(single_line)
 }
-# Every container and index state, for journeys the native ID format doesn't matter to.
+# Every container, index state and line ending, for journeys the native ID format
+# doesn't matter to.
 THERMO_VARIANTS = [
     variant_id
     for variant_id, variant in VARIANTS.items()
@@ -93,8 +107,11 @@ def _bytes_issue(variant):
     """Why journeys fail on in-memory bytes.
 
     Without an mzML index, bytes opened with build_index_from_scratch=True
-    fail on the first read (#491). Single-line bytes fail as soon as the reader
-    opens them (#370), before any of the other bugs is reached.
+    fail on the first read (#491). With CRLF line endings that hides #513:
+    the text stream turns CRLF into LF, so the lengths counted in bytes are
+    too long, and access through the built offset table would raise ParseError.
+    Single-line bytes fail as soon as the reader opens them (#370), before any
+    of the other bugs is reached.
     """
     if variant.mzml_index == "absent":
         return "#491"

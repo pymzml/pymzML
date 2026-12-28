@@ -1,8 +1,8 @@
 """Chromatogram journeys: reading chromatograms, including the TIC (#448).
 
 The generated file holds five spectra, then a TIC and an SRM chromatogram. The
-journeys run over every container, mzML index and GSGR index state (see
-``variants.py``), with Thermo native IDs only: the native ID format is about
+journeys run over every container, mzML index and GSGR index state and line
+ending (see ``variants.py``), with Thermo native IDs only: the native ID format is about
 spectra. Every access checks that the item returned has the ID that was asked for.
 """
 
@@ -15,6 +15,7 @@ from journeys.variants import (
     BYTES_OPENING_FAILURES,
     GSGR_INDEX_FAILURES,
     THERMO_VARIANTS,
+    VARIANTS,
     native_id,
     open_reader,
     write_variant,
@@ -33,7 +34,12 @@ TIC, SRM = CHROMATOGRAM_IDS
 SRM_FAILURES = {
     **BYTES_FAILURES,
     **GSGR_INDEX_FAILURES,
-    "plain-index_malformed": "#492",
+    **{
+        variant_id: "#492"
+        for variant_id in THERMO_VARIANTS
+        if VARIANTS[variant_id].container == "plain"
+        and VARIANTS[variant_id].mzml_index == "malformed"
+    },
 }
 # With spectra in the file, the reader doesn't see the chromatogram list (#502).
 CHROMATOGRAM_COUNT_FAILURES = {
@@ -44,7 +50,7 @@ CHROMATOGRAM_COUNT_FAILURES = {
 
 @pytest.fixture(params=THERMO_VARIANTS)
 def synthetic(request, tmp_path):
-    """The generated file with chromatograms, in every container and index state."""
+    """The generated file with chromatograms, in every Thermo variant."""
     return write_variant(request, tmp_path, chromatograms=True)
 
 

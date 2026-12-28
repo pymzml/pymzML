@@ -69,8 +69,9 @@ suites run side by side:
 * ``tests/legacy/`` holds the previous test suite. It is **frozen**: it keeps
   running until the new suite covers its behaviour, and then it is retired test
   by test. **Do not add new tests to it.** The only edits made to it are path
-  fixes needed after moving it there and expected values that follow a
-  corrected file in ``tests/data`` (#445); it still writes into
+  fixes needed after moving it there, expected values that follow a
+  corrected file in ``tests/data`` (#445), and closing files that Windows could
+  not delete otherwise (#447); it still writes into
   ``tests/data``, which new tests must not do.
 * New tests go into the other folders under ``tests/`` and are written as plain
   pytest functions (no ``unittest.TestCase`` classes). Give each new folder an
@@ -94,9 +95,10 @@ suites run side by side:
     spectra in the file, and ``chromatograms=True`` adds a TIC and an SRM
     chromatogram. ``precision=`` (32 or 64 bits) and ``compression=`` (none or
     zlib) set how the binary arrays are written, and ``peaks=`` the m/z and
-    intensity arrays in them. Open the result with ``Reader(synthetic.source())``,
-    which is the path or, for bytes, a new ``io.BytesIO``. Prefer a generated
-    file to a new file in ``tests/data``.
+    intensity arrays in them. ``line_ending=`` writes LF or CRLF line endings.
+    Open the result with ``Reader(synthetic.source())``, which is the path or,
+    for bytes, a new ``io.BytesIO``. Prefer a generated file to a new file in
+    ``tests/data``.
   * ``tests/journeys/`` reads those files through the public API (``Reader``,
     ``Spectrum``, ``Chromatogram``). Every access asserts that the returned
     spectrum has the native ID that was asked for. Each journey test carries
@@ -152,8 +154,11 @@ The one exception is a module whose cases are parametrised over files and only
 some files need the dependency (``tests/unit/openms_expected_test.py``): it
 marks those cases with ``pytest.mark.skipif`` on
 ``importlib.util.find_spec("<name>") is None`` and skips nothing else.
-CI runs the suite twice: with all optional dependencies (``tox -e py``) and with
-none (``tox -e minimal``).
+CI runs the suite on Ubuntu, Windows and macOS, each time with the optional
+dependencies and without them (``tox -e minimal``). "With" means all of them on
+Ubuntu (``tox -e py``), and all but ``ms_deisotope`` on Windows and macOS (``tox -e
+no_deconvolution``), because it has no wheels and its source build fails on macOS
+(#467).
 
 Review checklist for tests
 ==========================
@@ -203,9 +208,8 @@ Merge/pull requests
 *******************
 
 Please use the pull request to push your code to the master repository. It will
-be automatically tested by Travis and AppVeyor if the module is still working in
-unix and Windows environments. Pull requests will be discussed by the main dev
-team and merged into pymzML.
+be automatically tested by GitHub Actions on Linux, Windows and macOS. Pull
+requests will be discussed by the main dev team and merged into pymzML.
 
 
 Issues

@@ -118,7 +118,8 @@ journeys don't use.
 
 New tests: `tests/journeys/chromatogram_test.py` and
 `tests/journeys/context_manager_test.py`, on a generated file with five spectra,
-a TIC and an SRM chromatogram, in every container and mzML index state. The
+a TIC and an SRM chromatogram, in every container and mzML index state, with LF
+and CRLF line endings (#447). The
 `test_getitem_tic` tests of the two gzip modules are mapped above (#444).
 
 ### `access_spectra_and_chromatograms_test.py`: partly covered
