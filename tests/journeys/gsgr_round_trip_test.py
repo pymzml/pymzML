@@ -14,7 +14,6 @@ turns the run red until the test is updated.
 import gzip
 import zlib
 from typing import NamedTuple
-from xml.etree.ElementTree import ParseError
 
 import pytest
 
@@ -133,7 +132,7 @@ def test_iteration_yields_every_spectrum_once_in_file_order(tmp_path, native_id_
     ("idx_len", "chromatogram_id"),
     [
         (8, TIC),
-        pytest.param(8, SRM, marks=known_bug("#503", raises=KeyError)),
+        (8, SRM),
         (20, TIC),
         (20, SRM),
     ],
@@ -150,7 +149,6 @@ def test_chromatogram_is_read_back_by_id(tmp_path, idx_len, chromatogram_id):
     assert list(chromatogram.i) == CHROMATOGRAMS[chromatogram_id].intensity
 
 
-@known_bug("#503", raises=KeyError)
 @pytest.mark.contract
 def test_offsets_wider_than_the_index_fields_are_read_back(tmp_path):
     """The space reserved for the index puts every block past offset 9999.
@@ -166,7 +164,6 @@ def test_offsets_wider_than_the_index_fields_are_read_back(tmp_path):
     assert native_id(spectrum) == THERMO_IDS[0]
 
 
-@known_bug("#506", raises=ParseError)
 @pytest.mark.contract
 def test_file_with_more_blocks_than_max_idx_keeps_every_spectrum(tmp_path):
     """The file needs 7 blocks: the header, five spectra and the rest."""
@@ -176,6 +173,26 @@ def test_file_with_more_blocks_than_max_idx_keeps_every_spectrum(tmp_path):
         native_ids = [native_id(spectrum) for spectrum in reader]
 
     assert native_ids == THERMO_IDS
+
+
+@pytest.mark.contract
+def test_growing_index_preserves_random_access_across_block_types(tmp_path):
+    """Both the entry count and the widths need to grow."""
+    converted = convert(write_mzml(tmp_path, chromatograms=True), max_idx=2, idx_len=2)
+
+    with pymzml.run.Reader(converted) as reader:
+        assert native_id(reader[5]) == THERMO_IDS[-1]
+        assert native_id(reader[SRM]) == SRM
+        assert native_id(reader[1]) == THERMO_IDS[0]
+        assert native_id(reader[TIC]) == TIC
+
+
+@pytest.mark.contract
+def test_identifier_beyond_format_width_is_rejected(tmp_path):
+    synthetic = write_mzml(tmp_path, mzml_index="absent", chromatograms=True)
+    replace_in_file(synthetic, SRM, "a" * 256)
+    with pytest.raises(ValueError, match="255"):
+        convert(synthetic)
 
 
 @known_bug("#508", raises=KeyError)

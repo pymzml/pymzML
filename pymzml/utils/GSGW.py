@@ -45,6 +45,7 @@ class GSGW(object):
                                 be between 1 and 255
         max_offset_len (int) : maximal length of the offset in bytes
         output_path (str)    : path to the output file
+        auto_resize (bool)   : expand the reserved index on finalization if needed
 
     """
 
@@ -56,6 +57,7 @@ class GSGW(object):
         max_offset_len=8,
         output_path="./test.dat.igzip",
         comp_str=-1,
+        auto_resize=False,
     ):
         self.Lock = False
         self._format_version = 1  # max 255!!!
@@ -63,6 +65,7 @@ class GSGW(object):
         self.max_idx_num = max_idx
         self.max_idx_len = max_idx_len
         self.max_offset_len = max_offset_len
+        self.auto_resize = auto_resize
         self.generic_header = OrderedDict(
             [
                 ("MAGIC_BYTE_1", b"\x1f"),
@@ -102,7 +105,7 @@ class GSGW(object):
         Output filehandler
         """
         if self._file_out is None:
-            self._file_out = open(self.file_name, "wb")
+            self._file_out = open(self.file_name, "w+b" if self.auto_resize else "wb")
         return self._file_out
 
     @property
@@ -225,7 +228,7 @@ class GSGW(object):
             index (str or int) : unique index for the data
         """
         if self.Lock is False:
-            if len(self.index) + 1 > self.max_idx_num:
+            if not self.auto_resize and len(self.index) + 1 > self.max_idx_num:
                 print("""
     WARNING: Reached maximum number of indexed data blocks
     '({0}), cannot add any more data!
@@ -272,6 +275,45 @@ class GSGW(object):
         self.file_out.write(offset)
         return
 
+    def _resize_index(self):
+        """Fit the final entries in the header without recompressing any data."""
+        reserved = max(0, self.max_idx_num) * (self.max_idx_len + self.max_offset_len)
+        id_len = max(self.max_idx_len, max(len(str(key)) for key in self.index))
+        if id_len > 255:
+            raise ValueError("Indexed gzip identifiers cannot exceed 255 bytes")
+
+        # Moving the payload can itself add another digit to the last offset.
+        last = max(self.index.values())
+        offset_len = self.max_offset_len
+        while True:
+            shift = max(0, len(self.index) * (id_len + offset_len) - reserved)
+            digits = len(str(last + shift))
+            if digits <= offset_len:
+                break
+            offset_len = digits
+
+        if shift:
+            # Move backwards so overlapping reads and writes cannot overwrite
+            # an unread member. Include the comment's terminating zero byte.
+            start = self.index_offset + reserved
+            end = self.file_out.tell()
+            while end > start:
+                size = min(end - start, 1024 * 1024)
+                end -= size
+                self.file_out.seek(end)
+                block = self.file_out.read(size)
+                if len(block) != size:
+                    raise OSError("Short read while expanding the indexed gzip header")
+                self.file_out.seek(end + shift)
+                self.file_out.write(block)
+            for key in self.index:
+                self.index[key] += shift
+
+        self.max_idx_len = id_len
+        self.max_offset_len = offset_len
+        self.file_out.seek(self.index_offset - 2)
+        self.file_out.write(struct.pack("<BB", id_len, offset_len))
+
     def write_index(self):
         """
         Only called after all the data is written, i.e. all calls to
@@ -280,6 +322,8 @@ class GSGW(object):
         Seek back to the beginning of the file and write the index into the
         allocated comment bytes (see _write_gen_header(Index=True)).
         """
+        if self.auto_resize and not self.Lock:
+            self._resize_index()
         self.Lock = True
         self.file_out.seek(self.index_offset)
         for identifier, offset in self.index.items():
