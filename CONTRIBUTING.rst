@@ -112,6 +112,8 @@ suites run side by side:
   * ``tests/unit/`` checks decoding and metadata against independent sources
     of truth: the MS-Numpress reference vectors, and what OpenMS reads from the
     files in ``tests/data``.
+  * ``tests/installed_package/`` checks what the installed wheel contains (see
+    `Installed-package check`_).
   * ``tests/expected/`` holds OpenMS's reading of those files, written by
     ``scripts/generate_expected.py`` and committed, so OpenMS never runs in CI.
     Never edit these files by hand; regenerate them (see the README there).
@@ -159,6 +161,23 @@ dependencies and without them (``tox -e minimal``). "With" means all of them on
 Ubuntu (``tox -e py``), and all but ``ms_deisotope`` on Windows and macOS (``tox -e
 no_deconvolution``), because it has no wheels and its source build fails on macOS
 (#467).
+
+Installed-package check
+=======================
+
+CI also builds the wheel the way a release does and runs the journeys against it,
+in a clean environment with only the declared dependencies and ``pytest``. The
+tests in ``tests/installed_package/`` check that the journeys import that wheel,
+that it holds every module and OBO file, and that it holds no test data or stray
+files. They are skipped without ``--installed-package``. To run the check
+locally (needs `uv <https://docs.astral.sh/uv/>`_ and an empty ``dist`` folder)::
+
+    uv build
+    uv run --isolated --no-project --no-build --with dist/*.whl --with pytest \
+        pytest --installed-package tests/installed_package tests/journeys
+
+A new kind of data file in the package must be added to ``is_expected`` in
+``contents_test.py``.
 
 Review checklist for tests
 ==========================

@@ -26,6 +26,15 @@ MARKERS = {
 }
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--installed-package",
+        action="store_true",
+        help="check the contents of the installed pymzml wheel; fails when "
+        "pymzml is imported from the checkout",
+    )
+
+
 def pytest_configure(config):
     for name, description in MARKERS.items():
         config.addinivalue_line("markers", f"{name}: {description}")

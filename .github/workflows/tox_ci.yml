@@ -42,3 +42,21 @@ jobs:
         run: 'pip install --only-binary :all: "tox==4.32.0"'
       - name: Tox
         run: tox -e ${{ matrix.tox_env }}
+  installed_package:
+    # The journeys against the wheel users install, in an environment with only
+    # its declared dependencies and pytest.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - name: Build package
+        # Same command as in cd.yml: the wheel is built from the sdist.
+        run: uv build
+      - name: Check the installed wheel
+        run: >-
+          uv run --isolated --no-project --no-build
+          --with dist/*.whl --with pytest
+          pytest --installed-package tests/installed_package tests/journeys
