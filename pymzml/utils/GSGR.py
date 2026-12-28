@@ -26,6 +26,7 @@ Reader class for indexed gzipped files
 #     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 #     SOFTWARE.
 
+import io
 import struct
 import zlib
 from collections import OrderedDict
@@ -95,18 +96,22 @@ class GSGR(object):
             index(int or str): identifier associated with a specific block
 
         Returns:
-            data (str): indexed text block as string
+            data (bytes): uncompressed bytes of the indexed block
         """
+        # Scan numbers need not follow file order. Each offset points to the
+        # start of a raw DEFLATE stream, which carries its own end marker.
         start = self.index[index]
-        try:
-            end = self.index[int(index) + 1]
-        except:
-            end = self.file_in.seek(0, 2)
+        if start in self._duplicate_offsets:
+            raise ValueError(f"Multiple indexed gzip blocks share offset {start}")
         self.file_in.seek(start)
-        readSize = end - start
-        comp_data = self.file_in.read(readSize)
-        data = zlib.decompress(comp_data, -zlib.MAX_WBITS)
-        return data
+        decoder = zlib.decompressobj(-zlib.MAX_WBITS)
+        chunks = []
+        while not decoder.eof:
+            block = self.file_in.read(io.DEFAULT_BUFFER_SIZE)
+            if not block:
+                raise zlib.error("Incomplete or truncated indexed gzip block")
+            chunks.append(decoder.decompress(block))
+        return b"".join(chunks)
 
     def _check_magic_bytes(self):
         """
@@ -166,6 +171,14 @@ class GSGR(object):
                 self.index[Identifier] = Offset
             except:
                 break
+        # A damaged index can point several keys to the same member. Reading
+        # that member successfully would silently return the wrong spectrum.
+        seen = set()
+        self._duplicate_offsets = set()
+        for offset in self.index.values():
+            if offset in seen:
+                self._duplicate_offsets.add(offset)
+            seen.add(offset)
         self.file_in.seek(0)
 
     def read(self, size=-1):
