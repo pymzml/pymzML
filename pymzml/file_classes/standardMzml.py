@@ -744,49 +744,44 @@ class StandardMzml(object):
 
     def _search_string_identifier(self, search_string, chunk_size=8):
         with self.get_binary_file_handler() as seeker:
-            data = None
             total_chunk_size = chunk_size * 512
-            spec_start = None
-
-            # NOTE: This needs to go intp regex_patterns.py
-
-            regex_string = re.compile(
-                '<\\s*spectrum[^>]*index="[0-9]+"\\sid="({0})"\\sdefaultArrayLength="[0-9]+">'.format(
-                    "".join([".*", search_string, ".*"])
-                ).encode()
-            )
-
             search_string = search_string.encode()
 
-            while True:
-                file_pointer = seeker.tell()
+            # NOTE: This needs to go intp regex_patterns.py
+            spec_pattern = re.compile(
+                rb'<\s*spectrum\s(?:[^>]*\s)?id="[^"]*'
+                + re.escape(search_string)
+                + rb'[^"]*"[^>]*>'
+            )
 
-                data = seeker.read(total_chunk_size)
-                string, seeker = self._read_until_tag_end(seeker)
-                data += string
-                spec_start = regex_string.search(data)
-                chrom_start = regex_patterns.CHROMO_OPEN_PATTERN.search(data)
+            incomplete_tag = b""
+            while True:
+                file_pointer = seeker.tell() - len(incomplete_tag)
+
+                chunk = seeker.read(total_chunk_size)
+                data = incomplete_tag + chunk
+                spec_start = spec_pattern.search(data)
                 if spec_start:
-                    spec_start_offset = file_pointer + spec_start.start()
-                    current_index = spec_start.group(1)
-                    if search_string in current_index:
-                        seeker.seek(spec_start_offset)
-                        start, end = self._read_to_spec_end(seeker)
-                        seeker.seek(start)
-                        spec_string = seeker.read(end)
-                        xml_string = XML(spec_string)
-                        return spec.Spectrum(xml_string, measured_precision=5e-6)
-                elif chrom_start:
-                    chrom_start_offset = file_pointer + chrom_start.start()
+                    seeker.seek(file_pointer + spec_start.start())
+                    start, end = self._read_to_spec_end(seeker)
+                    seeker.seek(start)
+                    return spec.Spectrum(XML(seeker.read(end)), measured_precision=5e-6)
+                for chrom_start in regex_patterns.CHROMO_OPEN_PATTERN.finditer(data):
                     if search_string == chrom_start.group(1):
-                        seeker.seek(chrom_start_offset)
+                        seeker.seek(file_pointer + chrom_start.start())
                         start, end = self._read_to_spec_end(seeker)
                         seeker.seek(start)
-                        chrom_string = seeker.read(end)
-                        xml_string = XML(chrom_string)
-                        return chromatogram.Chromatogram(xml_string)
-                elif len(data) == 0:
+                        return chromatogram.Chromatogram(XML(seeker.read(end)))
+                if len(chunk) == 0:
                     raise Exception("cant find specified string")
+
+                # A tag that is cut off at the end of this chunk is searched
+                # together with the next chunk.
+                tag_start = data.rfind(b"<")
+                if tag_start > data.rfind(b">"):
+                    incomplete_tag = data[tag_start:]
+                else:
+                    incomplete_tag = b""
 
     def _read_until_tag_end(self, seeker, max_search_len=12):
         """
