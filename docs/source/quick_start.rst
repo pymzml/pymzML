@@ -63,3 +63,35 @@ Say for example you have an index as in the example file Manuels_customs_ids.mzM
 
 The regular expression has to contain a group called ID and a group called offset.
 Also be aware that your regex need to be a byte string.
+
+
+Reading the mzML header (fileDescription)
+------------------------------------------
+
+Metadata of the mzML header can be read without parsing the file again with
+another XML library.
+:py:attr:`pymzml.run.Reader.file_description` returns the contents of the
+``<fileDescription>`` element as plain dictionaries, and
+:py:attr:`pymzml.run.Reader.source_files` is a shortcut for its
+``source_files`` entry.
+
+.. code-block:: python
+
+    import pymzml
+
+    run = pymzml.run.Reader("tests/data/example.mzML")
+    source_file = run.source_files[0]
+    print(source_file["name"])       # exp105-01-ds5562-Pos.raw
+    print(source_file["location"])   # file:///C:/Xcalibur/data/exp105
+
+    # CVParams of <fileDescription><fileContent>, in file order
+    print(run.file_description["cv_params"])
+    # [{'cvRef': 'MS', 'accession': 'MS:1000579', 'name': 'MS1 spectrum', 'value': ''}]
+
+Values are the strings from the file. Each ``cvParam`` is a dict of its XML
+attributes, so only the attributes present in the file appear in it. A file
+without ``<fileDescription>`` returns ``None`` from
+:py:attr:`~pymzml.run.Reader.file_description` and an empty list from
+:py:attr:`~pymzml.run.Reader.source_files`. Changing the returned dict does not
+change the reader or the file. See the property documentation for the full
+structure, including ``user_params``, ``param_group_refs`` and ``contacts``.

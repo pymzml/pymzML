@@ -58,6 +58,41 @@ logger = getLogger(__name__)
 DEFAULT_OBO_VERSION = "4.1.79"
 
 
+def _local_xml_name(tag):
+    """Return an element tag without its XML namespace."""
+    return tag.rsplit("}", 1)[-1]
+
+
+def _param_group_to_dict(element):
+    """
+    Return the parameters of an mzML param group as plain dictionaries.
+
+    Arguments:
+        element (xml.etree.ElementTree.Element or None): param group element,
+            e.g. ``<fileContent>`` or ``<sourceFile>``.
+
+    Returns:
+        dict: the ``cvParam``, ``userParam`` and ``referenceableParamGroupRef``
+        children of element in document order, under ``cv_params``,
+        ``user_params`` and ``param_group_refs``. Parameters are dicts of
+        their XML attributes exactly as they appear in the file. The refs
+        are not resolved.
+    """
+    params = {"cv_params": [], "user_params": [], "param_group_refs": []}
+    if element is None:
+        return params
+    # Keep the parameters in file order and the attribute values as strings.
+    for child in element:
+        name = _local_xml_name(child.tag)
+        if name == "cvParam":
+            params["cv_params"].append(dict(child.attrib))
+        elif name == "userParam":
+            params["user_params"].append(dict(child.attrib))
+        elif name == "referenceableParamGroupRef":
+            params["param_group_refs"].append(child.get("ref"))
+    return params
+
+
 class Reader(object):
     """
     Initialize Reader object for a given mzML file.
@@ -232,6 +267,90 @@ class Reader(object):
     def file_class(self):
         """Return file object in use."""
         return type(self.info["file_object"].file_handler)
+
+    @property
+    def file_description(self):
+        """
+        Access the mzML ``<fileDescription>`` header metadata.
+
+        The ``<fileDescription>`` element describes the content of the file
+        and the source files it was derived from. This property returns that
+        metadata as plain dictionaries, so it can be read without parsing
+        the file a second time with another XML library.
+
+        Returns:
+            dict or None: None if the file has no ``<fileDescription>``
+            element. Otherwise a dict with the keys:
+
+            ``cv_params``, ``user_params``, ``param_group_refs``
+                The parameters of the ``<fileContent>`` element, in file
+                order. A ``cvParam`` or ``userParam`` is a dict of its XML
+                attributes as they appear in the file (for example
+                ``cvRef``, ``accession``, ``name``, ``value``, ``unitName``).
+                Values are strings and an attribute absent from the file is
+                absent from the dict. A ``referenceableParamGroupRef`` is
+                represented by its ``ref`` string and is not resolved.
+            ``source_files``
+                One dict per ``<sourceFile>``, in file order, with its
+                ``id``, ``name`` and ``location`` attributes (None if absent)
+                and its parameters under ``cv_params``, ``user_params`` and
+                ``param_group_refs``.
+            ``contacts``
+                One parameter dict per ``<contact>`` element, in file order.
+
+            A new dict is built on each access, so changing it does not
+            affect the reader.
+
+        Example:
+
+            >>> run = pymzml.run.Reader("tests/data/example.mzML")
+            >>> run.file_description["source_files"][0]["name"]
+            'exp105-01-ds5562-Pos.raw'
+        """
+        element = self.info.get("file_description_element")
+        if element is None:
+            return None
+        description = _param_group_to_dict(None)
+        source_files = []
+        contacts = []
+        for child in element:
+            name = _local_xml_name(child.tag)
+            if name == "fileContent":
+                description = _param_group_to_dict(child)
+            elif name == "sourceFileList":
+                for source_file in child:
+                    if _local_xml_name(source_file.tag) != "sourceFile":
+                        continue
+                    file_info = {
+                        "id": source_file.get("id"),
+                        "name": source_file.get("name"),
+                        "location": source_file.get("location"),
+                    }
+                    file_info.update(_param_group_to_dict(source_file))
+                    source_files.append(file_info)
+            elif name == "contact":
+                contacts.append(_param_group_to_dict(child))
+        description["source_files"] = source_files
+        description["contacts"] = contacts
+        return description
+
+    @property
+    def source_files(self):
+        """
+        Source files described in the mzML ``<fileDescription>``.
+
+        Returns:
+            list: one dict per ``<sourceFile>``, in file order, with its
+            ``id``, ``name`` and ``location`` attributes and its parameters
+            under ``cv_params``, ``user_params`` and ``param_group_refs``.
+            An empty list if the file has no ``<fileDescription>`` or no
+            ``<sourceFileList>``. See :py:attr:`file_description` for the
+            parameter format.
+        """
+        description = self.file_description
+        if description is None:
+            return []
+        return description["source_files"]
 
     def _open_file(self, path_or_file, build_index_from_scratch=False):
         """
