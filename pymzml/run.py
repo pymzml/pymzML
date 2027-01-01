@@ -157,16 +157,12 @@ class Reader(object):
         ...     print(spectrum.mz, end='\\r')
 
         """
-        has_ref_group = self.info.get("referenceable_param_group_list", False)
         while True:
             event, element = next(self.iter, ("END", "END"))
             if event == "end":
                 if element.tag.endswith("}spectrum"):
                     spectrum = spec.Spectrum(element, obo_version=self.OT.version)
-                    if has_ref_group:
-                        spectrum._set_params_from_reference_group(
-                            self.info["referenceable_param_group_list_element"]
-                        )
+                    self._apply_param_groups(spectrum)
                     ms_level = spectrum.ms_level
                     spectrum.measured_precision = self.ms_precisions[ms_level]
                     return spectrum
@@ -189,6 +185,13 @@ class Reader(object):
                 )
                 self.iter = self._init_iter()
                 raise StopIteration
+
+    def _apply_param_groups(self, spectrum):
+        """Give a spectrum the params of the param groups it refers to."""
+        if self.info.get("referenceable_param_group_list", False):
+            spectrum._set_params_from_reference_group(
+                self.info["referenceable_param_group_list_element"]
+            )
 
     def __getitem__(self, identifier):
         """
@@ -218,6 +221,7 @@ class Reader(object):
         element.obo_translator = self.OT
 
         if isinstance(element, spec.Spectrum):
+            self._apply_param_groups(element)
             element.measured_precision = self.ms_precisions[element.ms_level]
 
         return element

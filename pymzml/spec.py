@@ -1332,14 +1332,22 @@ class Spectrum(MsData):
         return (mz - PROTON) * charge
 
     def _set_params_from_reference_group(self, ref_element):
-        ref = self.element.find("{ns}referenceableParamGroupRef".format(ns=self.ns))
-        if ref is not None:
-            ref = ref.get("ref")
-        ele = ref_element.find(".//*[@id='{ref}']".format(ref=ref, ns=self.ns))
-        if ele is not None and ref == ele.get("id"):
-            for param in ele.iter():
-                self.element.append(ele)
-                acc = param.get("accession")
+        """
+        Add the params of every referenced param group to the spectrum element.
+
+        The params are copied with the namespace of the spectrum element, which
+        has none when the spectrum was read by random access.
+
+        Arguments:
+            ref_element (ElementTree.Element): referenceableParamGroupList element
+        """
+        groups = {group.get("id"): group for group in ref_element}
+        for ref in self.element.findall(
+            "{ns}referenceableParamGroupRef".format(ns=self.ns)
+        ):
+            for param in groups.get(ref.get("ref"), []):
+                tag = self.ns + param.tag.rsplit("}", 1)[-1]
+                self.element.append(ElementTree.Element(tag, param.attrib))
 
     # Public functions
 
