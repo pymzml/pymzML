@@ -50,12 +50,12 @@ Repository = "https://github.com/pymzml/pymzML"
 
 [project.optional-dependencies]
 full = [
-    'plotly<5.0',
+    'plotly<7.4',
     'matplotlib',
     'pynumpress>=0.2.0',
     'ms_deisotope==0.0.14',
 ]
-plot = ['plotly<5.0', 'matplotlib',]
+plot = ['plotly<7.4', 'matplotlib',]
 pynumpress = ['pynumpress>=0.2.0',]
 deconvolution = ['ms_deisotope==0.0.14',]
 test = [
