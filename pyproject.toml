@@ -73,7 +73,7 @@ test = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--strict-markers"]
+addopts = ["--strict-markers", "-m", "not bench"]
 
 [tool.hatch.version]
 source = "versioningit"

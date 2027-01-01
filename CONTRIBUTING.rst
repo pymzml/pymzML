@@ -145,6 +145,27 @@ Markers are registered and described in ``tests/conftest.py`` (``pytest
 
 Select or exclude them with ``-m``, e.g. ``pytest -m "not corpus and not bench"``.
 
+Benchmarks
+==========
+
+``pytest`` excludes the ``bench`` marker by default. Run the report-only
+benchmarks on demand with ``tox -e benchmarks`` (or, with pytest-benchmark
+installed, ``pytest -m bench --benchmark-group-by=func tests/benchmarks``).
+The separate Benchmarks workflow runs this command for version tags and
+manual dispatches on Linux, Windows and macOS; it does not run on pull
+requests or nightly and is independent of package publication. Timings
+appear in its test logs, with no timing thresholds or comparisons against
+previous runs.
+
+The benchmarks use the same five-spectrum synthetic file, with a valid mzML
+index and Thermo scan numbers, in each container. Fixture creation is not
+measured. Each timed operation opens and closes a fresh reader. Iteration
+reads every spectrum's native ID and random access reads the IDs of three
+non-monotonic scan numbers. These measure end-to-end small-file access with
+warm filesystem caches, not peak-array decoding, cold-disk or large-file
+performance. In-memory bytes are strict expected failures because of #487
+and contribute no successful timings until that Reader bug is fixed.
+
 Optional dependencies
 =====================
 
