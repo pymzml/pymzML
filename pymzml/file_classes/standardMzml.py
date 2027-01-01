@@ -32,6 +32,7 @@ import bisect
 import codecs
 import re
 import os
+from numbers import Integral
 from xml.etree.ElementTree import XML, iterparse
 
 from logging import getLogger
@@ -45,6 +46,8 @@ from .. import regex_patterns
 
 class StandardMzml(object):
     """ """
+
+    _has_embedded_index = False
 
     def __init__(
         self, path, encoding, build_index_from_scratch=False, index_regex=None
@@ -103,6 +106,15 @@ class StandardMzml(object):
         #############################################################################
 
         self.file_handler.seek(0)
+        if (
+            self._has_embedded_index
+            and isinstance(identifier, Integral)
+            and identifier not in self.offset_dict
+        ):
+            # Peak-list converters use index=N as the spectrum's native ID.
+            native_id = f"index={int(identifier)}"
+            if native_id in self.offset_dict:
+                identifier = native_id
 
         spectrum = None
         if str(identifier).upper() == "TIC":
@@ -331,6 +343,7 @@ class StandardMzml(object):
             if index_found is True and self.offset_dict["TIC"] is not None:
                 break
 
+        self._has_embedded_index = index_found
         if index_found is True:
             # Jumping to index list and slurpin all specOffsets
             seeker.seek(index_list_offset, 0)

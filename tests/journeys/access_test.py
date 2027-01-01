@@ -80,16 +80,11 @@ def _scan_number_issue(variant):
     """Why access by scan number fails on a plain file, or None.
 
     Without an mzML index, the built offset table isn't used for integer keys
-    (#357). For ``index=`` native IDs the mzML index isn't used for them either,
-    valid or not, and the search that replaces it fails in files as small as
-    these (#500). Otherwise the offset in a malformed index is trusted and
-    the wrong spectrum returned (#492). The first spectrum is always found, so
-    only later scan numbers fail.
+    (#357). The first spectrum is always found, so only later scan numbers
+    fail. A malformed index may instead give the wrong spectrum (#492).
     """
     if variant.mzml_index == "absent":
         return "#357"
-    if variant.native_id_format == "peak_list":
-        return "#500"
     return "#492" if variant.mzml_index == "malformed" else None
 
 
@@ -176,10 +171,8 @@ def test_iteration_after_access_by_scan_number_yields_every_spectrum(
 ):
     """Characterisation because the access step relies on integer = scan number.
 
-    With ``scan=`` native IDs an integer key is looked up in the mzML index and
-    a native ID string is searched for in the file; with ``index=`` it is the
-    other way round. Either way this takes a different path than the native-ID
-    journey above.
+    An integer key uses the embedded index when it contains the requested
+    scan number or the matching peak-list native ID.
     """
     synthetic = synthetic_with_scan_numbers
     expected = NATIVE_IDS[synthetic.native_id_format]
