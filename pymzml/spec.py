@@ -1584,7 +1584,7 @@ class Spectrum(MsData):
         """
         for minus_or_plus in [-1, 1]:
             target = self.ppm2abs(mz, self.measured_precision, minus_or_plus, 1)
-            temp = self.has_peak(self.ppm2abs(mz, self.measured_precision))
+            temp = self.has_peak(target)
             if temp and len(temp) > 1:
                 return True
         return False
@@ -1634,11 +1634,10 @@ class Spectrum(MsData):
             z += int1 * int2
             n_v1 += int1 * int1
             n_v2 += int2 * int2
-        try:
-            cosine = z / (math.sqrt(n_v1) * math.sqrt(n_v2))
-        except:
-            cosine = 0.0
-        return cosine
+        denom = math.sqrt(n_v1) * math.sqrt(n_v2)
+        if denom == 0:
+            return 0.0
+        return float(z / denom)
 
     def transform_mz(self, value):
         """
