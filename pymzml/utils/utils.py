@@ -73,9 +73,8 @@ def index_gzip(pathIn, pathOut, max_idx=10000, idx_len=8, verbose=False, comp_st
                     lineID = re.search(regex_patterns.SPECTRUM_TAG_PATTERN, line).group(
                         "index"
                     )
-                    nativeID = int(
-                        regex_patterns.SPECTRUM_ID_PATTERN.search(lineID).group(1)
-                    )
+                    id_match = regex_patterns.SPECTRUM_ID_PATTERN.search(lineID)
+                    nativeID = int(id_match.group(1)) if id_match else lineID
 
                 elif line.strip().startswith("<chromatogram "):
                     data += line
@@ -150,9 +149,8 @@ def index(pathIn, pathOut, max_idx=10000, idx_len=8, verbose=False, comp_str=-1)
                     lineID = re.search(regex_patterns.SPECTRUM_TAG_PATTERN, line).group(
                         "index"
                     )
-                    nativeID = int(
-                        regex_patterns.SPECTRUM_ID_PATTERN.search(lineID).group(0)
-                    )
+                    id_match = regex_patterns.SPECTRUM_ID_PATTERN.search(lineID)
+                    nativeID = int(id_match.group(1)) if id_match else lineID
                 elif line.strip().startswith("<chromatogram "):
                     data += line
                     nativeID = re.search(
