@@ -95,12 +95,11 @@ def formats_with_failures(issue_by_format):
     ]
 
 
-# index_gzip can't convert the custom native IDs (#507).
-CUSTOM_ID_FAILURE = {"custom": known_bug("#507", raises=AttributeError)}
-# The other files are converted, but the GSGR index has no native IDs (#486).
+# Numeric-ending native IDs are indexed by scan number instead of native ID (#486);
+# 17-character custom native IDs exceed index_gzip's default idx_len=8 (#503).
 NATIVE_ID_FAILURES = {
     **{name: known_bug("#486", raises=KeyError) for name in NATIVE_IDS},
-    **CUSTOM_ID_FAILURE,
+    "custom": known_bug("#503", raises=KeyError),
 }
 
 
@@ -118,7 +117,35 @@ def test_every_spectrum_is_read_back_by_native_id(tmp_path, native_id_format, po
 
 
 @pytest.mark.contract
-@pytest.mark.parametrize("native_id_format", formats_with_failures(CUSTOM_ID_FAILURE))
+@pytest.mark.parametrize("position", range(5))
+def test_custom_native_id_spectrum_is_read_back_when_idx_len_fits(tmp_path, position):
+    requested = NATIVE_IDS["custom"][position]
+    converted = convert(write_mzml(tmp_path, native_id_format="custom"), idx_len=20)
+
+    with pymzml.run.Reader(converted) as reader:
+        spectrum = reader[requested]
+
+    assert native_id(spectrum) == requested
+    assert list(spectrum.mz) == PEAKS[position].mz
+    assert list(spectrum.i) == PEAKS[position].intensity
+
+
+@pytest.mark.contract
+def test_short_non_numeric_native_id_is_read_back_with_default_idx_len(tmp_path):
+    synthetic = write_mzml(tmp_path, mzml_index="absent")
+    for idx, thermo_id in enumerate(THERMO_IDS, start=1):
+        replace_in_file(synthetic, f'id="{thermo_id}"', f'id="spec_{idx}"')
+    converted = convert(synthetic)
+
+    with pymzml.run.Reader(converted) as reader:
+        for idx in range(1, 6):
+            spectrum = reader[f"spec_{idx}"]
+            assert native_id(spectrum) == f"spec_{idx}"
+            assert list(spectrum.mz) == PEAKS[idx - 1].mz
+
+
+@pytest.mark.contract
+@pytest.mark.parametrize("native_id_format", list(NATIVE_IDS))
 def test_iteration_yields_every_spectrum_once_in_file_order(tmp_path, native_id_format):
     converted = convert(write_mzml(tmp_path, native_id_format=native_id_format))
 
