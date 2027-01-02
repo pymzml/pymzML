@@ -6,34 +6,33 @@ Interface for binary streams of uncompressed mzML.
 @author: Sylvain Le Bon
 """
 
-from io import TextIOWrapper
+import codecs
+from io import BytesIO
 
-from .. import regex_patterns
 from .standardMzml import StandardMzml
 
 
 class BytesMzml(StandardMzml):
-    def __init__(self, binary, encoding, build_index_from_scratch=False):
+    def __init__(
+        self, binary, encoding, build_index_from_scratch=False, index_regex=None
+    ):
         """
-        Initalize Wrapper object for standard mzML files.
+        Initalize Wrapper object for in-memory mzML files.
 
         Arguments:
-            path (str)     : path to the file
-            encoding (str) : encoding of the file
+            binary (io.BytesIO) : in-memory mzML file
+            encoding (str)      : encoding of the file
         """
         self.binary = binary
-        self.file_handler = self.get_file_handler(encoding)
-        self.offset_dict = dict()
-        self.spec_open = regex_patterns.SPECTRUM_OPEN_PATTERN
-        self.spec_close = regex_patterns.SPECTRUM_CLOSE_PATTERN
-        if build_index_from_scratch is True:
-            seeker = self.get_binary_file_handler()
-            self._build_index_from_scratch(seeker)
-            seeker.close()
+        super().__init__(
+            None, encoding, build_index_from_scratch, index_regex=index_regex
+        )
 
     def get_binary_file_handler(self):
-        self.binary.seek(0)
-        return self.binary
+        # Always a new stream, so that closing it or moving its position affects
+        # neither the stream passed in by the user nor a running iteration.
+        # The streams share the data until one of them is written to.
+        return BytesIO(self.binary.getvalue())
 
     def get_file_handler(self, encoding):
-        return TextIOWrapper(self.binary, encoding=encoding)
+        return codecs.getreader(encoding)(self.get_binary_file_handler())
